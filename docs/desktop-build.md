@@ -1,14 +1,14 @@
-# 桌面版 0.9.1
+# 桌面版 0.9.2
 
 ## 安装与直接运行
 
-文件位于 [v0.9.1 Release](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.1)；本地构建输出到 `dist/`：
+文件位于 [v0.9.2 Release](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.2)；本地构建输出到 `dist/`：
 
 | 系统 | 安装版 | 直接运行版 |
 | --- | --- | --- |
-| macOS Apple Silicon（M 系列） | `Guanlan-0.9.1-mac-arm64.dmg` | `Guanlan-0.9.1-mac-arm64.zip` |
-| macOS Intel | `Guanlan-0.9.1-mac-x64.dmg` | `Guanlan-0.9.1-mac-x64.zip` |
-| Windows x64 | `Guanlan-0.9.1-windows-x64-Setup.exe` | `Guanlan-0.9.1-windows-x64-Portable.exe` 或 `Guanlan-0.9.1-win-x64.zip` |
+| macOS Apple Silicon（M 系列） | `Guanlan-0.9.2-mac-arm64.dmg` | `Guanlan-0.9.2-mac-arm64.zip` |
+| macOS Intel | `Guanlan-0.9.2-mac-x64.dmg` | `Guanlan-0.9.2-mac-x64.zip` |
+| Windows x64 | `Guanlan-0.9.2-windows-x64-Setup.exe` | `Guanlan-0.9.2-windows-x64-Portable.exe` 或 `Guanlan-0.9.2-win-x64.zip` |
 
 Mac 打开 DMG 后拖入 Applications；ZIP 解压后启动应用。Windows 安装版可以选择安装目录；免安装 EXE 双击启动，ZIP 须完整解压后启动 `Guanlan Research.exe`。程序已带 Chromium、Node 24.23.0 和 SQLite；使用者不需要安装 Node、npm 或 Python。联网获取行情不等于依赖用户的开发环境。
 
@@ -30,6 +30,10 @@ Mac 应用仅使用本地 ad-hoc 签名，已通过签名完整性检查，但�
 现有网页版及原 OpenChart 的登录不会自动导入。桌面端首次启动没有 TV 账户，需要使用者自行登录；登录后会话保存在其本地资料目录，退出 TV 账户会删除保存的会话。原开发电脑上既有网页版的会话没有因打包而清除。
 
 TV 二次验证使用应用内独立临时窗口，启动时自动显示并请求前置，不依赖系统 Chrome 路径。Codex / Antigravity 仍通过使用者自己安装和登录的正式 CLI 连接；也可在应用中填写兼容模型 API。分发包不附带任何人的 AI 或行情账户。
+
+## 0.9.2 更新与验证
+
+本版修复叠加指标定时重建和刷新失败后的恢复问题。三端四图各三条叠加线长测及 439 项回归通过；具体修复、发布验收及未复现现象见 [0.9.2 更新说明](release-0.9.2.md)。
 
 ## 0.9.1 更新与验证
 

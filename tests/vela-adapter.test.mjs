@@ -451,3 +451,40 @@ test('toggleLockDrawings, toggleHideIndicators, removeDrawings and removeIndicat
   assert.deepEqual(events.at(-1), ['ind', { removed: 1, showMA: false }]);
   surface.destroy();
 });
+
+test('quote refresh retains comparison handles and their visibility instead of rebuilding layers',async()=>{
+  const comparisons=threeMarkets(),{surface}=make({comparisons});await surface.ready();
+  const handles=[...surface.comparisonHandles];handles[0].setVisible(false);
+  for(let i=0;i<100;i++)surface.update({comparisons});
+  assert.deepEqual(surface.comparisonHandles,handles);assert.equal(handles[0].visible,false);
+  surface.update({comparisons:[comparisons[1]]});assert.deepEqual(surface.comparisonHandles,[handles[1]]);
+  assert.ok(!surface.chart.indicators().includes(handles[0]));surface.destroy();
+});
+
+test('retained comparison receives corrected data and unsubscribes on stop',async()=>{
+  const comparisons=threeMarkets(),{surface}=make({comparisons});await surface.ready();
+  surface.chart.setVisibleRange({from:calendarTime(21),to:calendarTime(38)});
+  let payload;const indicator=createCalendarComparisonIndicator();
+  indicator.start({data:surface.chart.data,bars:()=>surface.bars,emit(){},pushData:value=>payload=value,setStatus(){}},{symbol:'live:gold'});
+  assert.equal(surface.comparisonListeners.size,1);
+  const old=payload.points.at(-1).value;
+  const changed=comparisons.map((item,index)=>index?item:{...item,bars:item.bars.map((bar,i,all)=>i===all.length-1?{...bar,close:bar.close*2}:bar)});
+  surface.chart.setVisibleRange({from:calendarTime(21),to:calendarTime(100)});
+  surface.update({comparisons:changed});assert.notEqual(payload.points.at(-1).value,old);
+  indicator.suspend();surface.update({comparisons});assert.equal(payload,null);
+  indicator.resume();assert.ok(payload.points.length);
+  indicator.stop();assert.equal(surface.comparisonListeners.size,0);surface.destroy();
+});
+
+test('a failed chart refresh does not poison subsequent refreshes or replay exit',async()=>{
+ const {surface,bars}=make();await surface.ready();
+ const original=surface.chart.setMarket;let calls=0;
+ surface.chart.setMarket=async data=>{if(++calls===1)throw Error('transient renderer failure');return original(data);};
+ surface.update({bars:bars.map(b=>({...b,close:b.close+1}))});
+ await assert.rejects(surface.ready(),/transient renderer failure/);
+ surface.update({bars:bars.map(b=>({...b,close:b.close+2}))});
+ await surface.ready();assert.equal(calls,2);assert.equal(surface.chart.dataBars[0].close,bars[0].close+2);
+ surface.readyPromise=Promise.reject(Error('previous refresh failed'));surface.readyPromise.catch(()=>{});
+ await surface.setReplayBars(bars,{replay:false});assert.equal(calls,3);
+ surface.destroy();
+});

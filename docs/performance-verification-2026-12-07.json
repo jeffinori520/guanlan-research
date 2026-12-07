@@ -1,0 +1,188 @@
+[
+  {
+    "run": "mac-before",
+    "minutes": 10,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 0
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 3,
+    "stateSnapshotsFinal": 3,
+    "liveBarUpdates": 715
+  },
+  {
+    "run": "web-before",
+    "minutes": 10,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 0
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 3,
+    "stateSnapshotsFinal": 3,
+    "liveBarUpdates": 696
+  },
+  {
+    "run": "windows-before",
+    "minutes": 10,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 0
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 5,
+    "stateSnapshotsFinal": 5,
+    "liveBarUpdates": 674
+  },
+  {
+    "run": "mac-grid-before",
+    "minutes": 10,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1500,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1500,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1500,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1500,
+        "source": "binance",
+        "indicators": 3
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 141,
+    "stateSnapshotsFinal": 1053,
+    "liveBarUpdates": 2916
+  },
+  {
+    "run": "mac-grid-after-final",
+    "minutes": 15,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 4
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 4
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 4
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 4
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 66,
+    "stateSnapshotsFinal": 66,
+    "liveBarUpdates": 4129
+  },
+  {
+    "run": "web-grid-after-final",
+    "minutes": 15,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      }
+    ],
+    "longTasks50msOrMore": 0,
+    "maxObservedLongTaskMs": 0,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 64,
+    "stateSnapshotsFinal": 64,
+    "liveBarUpdates": 4423
+  },
+  {
+    "run": "windows-grid-after-final",
+    "minutes": 15,
+    "errors": [],
+    "charts": [
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      },
+      {
+        "bars": 1000,
+        "source": "binance",
+        "indicators": 3
+      }
+    ],
+    "longTasks50msOrMore": 15,
+    "maxObservedLongTaskMs": 71,
+    "heartbeatDelaysOver300ms": 0,
+    "stateSnapshotsFirstSample": 114,
+    "stateSnapshotsFinal": 114,
+    "liveBarUpdates": 4164
+  }
+]

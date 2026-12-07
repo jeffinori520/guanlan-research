@@ -7812,6 +7812,7 @@ globalThis.Vela.registerLocale(zhHans);
         this.ctx = ctx;
         this.inputs = inputs;
         this.suspended = false;
+        this.unsubscribe = ctx.data.providerInstance("live")?.subscribeComparisons?.(() => this.compute());
         this.compute();
       },
       onBars() {
@@ -7833,6 +7834,8 @@ globalThis.Vela.registerLocale(zhHans);
         this.compute();
       },
       stop() {
+        this.unsubscribe?.();
+        this.unsubscribe = null;
         this.ctx?.pushData(null);
         this.ctx = null;
       },
@@ -7947,6 +7950,7 @@ globalThis.Vela.registerLocale(zhHans);
       this.loadToken = 0;
       this.unsubs = [];
       this.comparisonHandles = [];
+      this.comparisonListeners = /* @__PURE__ */ new Set();
       this.maHandle = null;
       this.hiddenBefore = /* @__PURE__ */ new Map();
       this.lockedBefore = /* @__PURE__ */ new Map();
@@ -7963,6 +7967,10 @@ globalThis.Vela.registerLocale(zhHans);
       this.refreshSources();
       const sourceFor = (ticker) => this.sources.get(String(ticker).toLowerCase());
       const provider = {
+        subscribeComparisons: (fn) => {
+          this.comparisonListeners.add(fn);
+          return () => this.comparisonListeners.delete(fn);
+        },
         comparisonSeries: sourceFor,
         comparisonState: () => this.getComparisonStatus(),
         comparisonBarMs: () => intervalMillis(this.options.timeframe),
@@ -8269,7 +8277,8 @@ globalThis.Vela.registerLocale(zhHans);
         if (identityChanged) this.cancelDrawing();
         const token = ++this.loadToken;
         const pending2 = this.readyPromise;
-        this.readyPromise = Promise.resolve(pending2).then(() => {
+        this.readyPromise = Promise.resolve(pending2).catch(() => {
+        }).then(() => {
           if (this.destroyed || token !== this.loadToken) return;
           return this.chart.setMarket({ symbol: this.symbol(), timeframe: velaTimeframe(this.options.timeframe), data: this.bars });
         }).then(() => {
@@ -8349,7 +8358,8 @@ globalThis.Vela.registerLocale(zhHans);
       this.refreshSources();
       const token = ++this.loadToken;
       const pending2 = this.readyPromise;
-      this.readyPromise = Promise.resolve(pending2).then(() => {
+      this.readyPromise = Promise.resolve(pending2).catch(() => {
+      }).then(() => {
         if (this.destroyed || token !== this.loadToken) return;
         return this.chart.setMarket({ symbol: this.symbol(), timeframe: velaTimeframe(this.options.timeframe), data: this.bars });
       }).then(() => {
@@ -8392,11 +8402,19 @@ globalThis.Vela.registerLocale(zhHans);
     }
     applyStudies() {
       if (this.destroyed) return;
-      for (const handle of this.comparisonHandles) handle.remove();
-      this.comparisonHandles = [];
+      const live = new Set(this.chart.indicators());
+      const remaining = this.comparisonHandles.filter((handle) => live.has(handle));
+      const next = [];
       for (const item of this.comparisonSupported ? this.options.comparisons || [] : []) {
-        this.comparisonHandles.push(this.chart.addNativeIndicator(HOST_COMPARE, { inputs: { symbol: this.symbol(item.asset), color: item.asset?.color || "#8b9cff" } }));
+        const inputs = { symbol: this.symbol(item.asset), color: item.asset?.color || "#8b9cff" };
+        const index = remaining.findIndex((handle2) => handle2.nativeType === HOST_COMPARE && handle2.inputValues().symbol === inputs.symbol);
+        const handle = index < 0 ? this.chart.addNativeIndicator(HOST_COMPARE, { inputs }) : remaining.splice(index, 1)[0];
+        if (index >= 0 && handle.inputValues().color !== inputs.color) handle.setInputs?.(inputs);
+        next.push(handle);
       }
+      for (const handle of remaining) handle.remove();
+      this.comparisonHandles = next;
+      for (const refresh of this.comparisonListeners) refresh();
       this.syncComparisonScale();
       if (this.options.showMA && !this.maHandle) this.maHandle = this.chart.addNativeIndicator("sma", { inputs: { length: 20, source: "Close", color: "#d7b275" } });
       if (!this.options.showMA && this.maHandle) {

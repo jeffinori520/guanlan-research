@@ -2,11 +2,11 @@
 
 面向个人的多市场看盘、技术分析、笔记和 AI 研究终端。支持 macOS、Windows 本地应用，以及部署到个人服务器的 Web 版。项目自身代码采用 [MIT 许可证](LICENSE)，第三方依赖保留各自许可证及署名，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。
 
-[下载 0.9.1](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.1) · [更新记录](CHANGELOG.md) · [0.9.1 修复与功能说明](docs/release-0.9.1.md) · [部署 Web 版](docs/web-deployment.md) · [桌面构建](docs/desktop-build.md) · [个人同步](docs/personal-sync.md)
+[下载 0.9.2](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.2) · [更新记录](CHANGELOG.md) · [0.9.2 修复与功能说明](docs/release-0.9.2.md) · [部署 Web 版](docs/web-deployment.md) · [桌面构建](docs/desktop-build.md) · [个人同步](docs/personal-sync.md)
 
 ## 功能
 
-0.9.1 已同步到桌面分发包和在线 Web，包含此前合并的功能及本次设置修复，详见[更新说明](docs/release-0.9.1.md)。
+0.9.2 已同步到桌面分发包和在线 Web，包含此前已完成的功能，并修复叠加指标重复重建及单次失败阻断后续刷新问题，详见[更新说明](docs/release-0.9.2.md)。
 
 - 单图、双图、四图并列看盘，独立品种和周期、十字光标同步。支持直接按名称、代码片段或近似拼写查询 TradingView、Binance、Yahoo、Eastmoney 的真实品种，按来源及类别筛选，不限于预置列表。
 - 同图叠加任意受支持标的的收盘价折线，主图保留蜡烛、指标、绘图和价格轴；叠加线按可见起点的相对涨跌缩放到主图基准。
@@ -27,17 +27,17 @@
 
 应用布局参考 EzyView，绘图工具对照 DMCharts，账户与 AI 接入参考修复版 OpenChart 后独立实现。图表引擎使用 Vela 0.11.0，并保留可见署名。没有包含这些产品的账户、安装包或未确认许可的私有应用源码。
 
-当前版本已完成[缺陷与六份补丁逐项复核](docs/local-web-review-2026-12-06.md)：跨周期共享绘图及指标、刷新保留视口、收藏工具栏、自选分组与同步、月／年线、实时报价推送、快捷告警与 PWA 离线缓存；并已增加[第三方 API 远程品种搜索](docs/custom-data-sources.md#远程品种搜索)与[AI 区间新闻标记](docs/range-news-analysis.md)。0.9.1 桌面包与在线 Web 均包含上述最新 Web 功能及十四项周期列表、图标防闪烁修复。缺陷修复前后行为、六份补丁的合并范围和在线实测结果见 [0.9.1 详细更新说明](docs/release-0.9.1.md)。
+当前版本已完成[缺陷与六份补丁逐项复核](docs/local-web-review-2026-12-06.md)：跨周期共享绘图及指标、刷新保留视口、收藏工具栏、自选分组与同步、月／年线、实时报价推送、快捷告警与 PWA 离线缓存；并已增加[第三方 API 远程品种搜索](docs/custom-data-sources.md#远程品种搜索)与[AI 区间新闻标记](docs/range-news-analysis.md)。0.9.2 桌面包与在线 Web 均包含上述最新 Web 功能及十四项周期列表、图标防闪烁修复。缺陷修复前后行为、六份补丁的合并范围和在线实测结果见 [0.9.2 详细更新说明](docs/release-0.9.2.md)。
 
-0.9.1 桌面版启动自动最大化，升级时清理旧页面缓存并保留个人资料；后端支持独立启动。源码及 macOS、Windows 分发文件见 [v0.9.1 Release](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.1)。操作步骤见 [看盘与区间研究](docs/web-analysis-update.md)，验证范围见 [桌面版说明](docs/desktop-build.md)。
+0.9.2 桌面版启动自动最大化，升级时清理旧页面缓存并保留个人资料；后端支持独立启动。源码及 macOS、Windows 分发文件见 [v0.9.2 Release](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/tag/v0.9.2)。操作步骤见 [看盘与区间研究](docs/web-analysis-update.md)，验证范围见 [桌面版说明](docs/desktop-build.md)。
 
 | 系统 | 安装版 | 直接运行版 |
 | --- | --- | --- |
-| Mac M 系列 | [DMG](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-mac-arm64.dmg) | [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-mac-arm64.zip) |
-| Intel Mac | [DMG](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-mac-x64.dmg) | [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-mac-x64.zip) |
-| Windows x64 | [安装 EXE](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-windows-x64-Setup.exe) | [免安装 EXE](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-windows-x64-Portable.exe) / [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/Guanlan-0.9.1-win-x64.zip) |
+| Mac M 系列 | [DMG](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-mac-arm64.dmg) | [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-mac-arm64.zip) |
+| Intel Mac | [DMG](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-mac-x64.dmg) | [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-mac-x64.zip) |
+| Windows x64 | [安装 EXE](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-windows-x64-Setup.exe) | [免安装 EXE](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-windows-x64-Portable.exe) / [ZIP](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/Guanlan-0.9.2-win-x64.zip) |
 
-应用自带运行环境。退出旧版后替换应用，沿用现有绘图、笔记、设置和登录资料。分发包不含开发者的 TradingView 会话、AI 密钥或个人数据；[校验和](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.1/SHA256SUMS-0.9.1.txt)随 Release 提供。
+应用自带运行环境。退出旧版后替换应用，沿用现有绘图、笔记、设置和登录资料。分发包不含开发者的 TradingView 会话、AI 密钥或个人数据；[校验和](https://github.com/Felix-Theodore-Zeng/guanlan-research/releases/download/v0.9.2/SHA256SUMS-0.9.2.txt)随 Release 提供。
 
 ## 本地启动
 
@@ -75,7 +75,7 @@ npm test
 npm run build
 ```
 
-0.9.1 的 436 项自动测试、语法检查与构建通过。Mac arm64、经 Rosetta 运行的 x64，以及真实 Windows 11 的启动／重启、旧缓存清理、资料保留和设置标签切换已验证。在线 Web 实测原登录保留、新登录、TV 会话恢复、真实行情、绘图保存及双浏览器同步、离线笔记补传。详细交互测试和未覆盖范围见[0.9.1 验收](docs/release-0.9.1.md)。
+0.9.2 的 439 项自动测试、语法检查与构建通过。Mac arm64、经 Rosetta 运行的 x64，以及真实 Windows 11 的启动／重启、旧缓存清理、资料保留和设置标签切换已验证。在线 Web 实测原登录保留、新登录、TV 会话恢复、真实行情、绘图保存及双浏览器同步、离线笔记补传。四图各叠加三品种的 15 分钟三端长测通过；尚未复现系统彩虹光标或整窗卡死。详细交互测试和未覆盖范围见[0.9.2 验收](docs/release-0.9.2.md)。
 
 - 当前以看盘与研究为主，尚未接入交易下单。
 - 支持 TradingView / Binance 报价推送；真实 K 线按来源轮询更新。可在数据源设置中调整刷新间隔（5–300 秒，Yahoo 至少 60 秒）；此前发布的 0.8.0 仍使用原轮询策略。来源可能延迟或限制历史深度，报价推送不等于逐笔成交。历史每批请求 500 根、每图最多 50,000 根；免费源的分钟历史和账户权限限制仍然适用。

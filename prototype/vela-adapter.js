@@ -44,12 +44,12 @@ const HOST_COMPARE = 'host-calendar-compare';
 /** Public native/layer SDK: independent time coordinates, never forward-filled prices. */
 export function createCalendarComparisonIndicator() {
   return {
-    start(ctx, inputs) { this.ctx=ctx;this.inputs=inputs;this.suspended=false;this.compute(); },
+    start(ctx, inputs) { this.ctx=ctx;this.inputs=inputs;this.suspended=false;this.unsubscribe=ctx.data.providerInstance('live')?.subscribeComparisons?.(()=>this.compute());this.compute(); },
     onBars() { this.compute(); }, onViewport() { this.compute(); },
     setInputs(inputs) { this.inputs=inputs;this.compute(); },
     suspend() { this.suspended=true;this.ctx?.pushData(null); },
     resume() { this.suspended=false;this.compute(); },
-    stop() { this.ctx?.pushData(null);this.ctx=null; },
+    stop() { this.unsubscribe?.();this.unsubscribe=null;this.ctx?.pushData(null);this.ctx=null; },
     compute() {
       if(!this.ctx||this.suspended)return;
       const provider=this.ctx.data.providerInstance('live'),status=provider?.comparisonState?.();
@@ -127,6 +127,7 @@ export class ChartSurface {
     this.loadToken = 0;
     this.unsubs = [];
     this.comparisonHandles = [];
+    this.comparisonListeners = new Set();
     this.maHandle = null;
     this.hiddenBefore = new Map();
     this.lockedBefore = new Map();
@@ -143,6 +144,7 @@ export class ChartSurface {
     this.refreshSources();
     const sourceFor = (ticker) => this.sources.get(String(ticker).toLowerCase());
     const provider = {
+      subscribeComparisons:fn=>{this.comparisonListeners.add(fn);return()=>this.comparisonListeners.delete(fn);},
       comparisonSeries:sourceFor,
       comparisonState:()=>this.getComparisonStatus(),
       comparisonBarMs:()=>intervalMillis(this.options.timeframe),
@@ -351,7 +353,7 @@ export class ChartSurface {
       if(identityChanged)this.cancelDrawing();
       const token=++this.loadToken;
       const pending=this.readyPromise;
-      this.readyPromise=Promise.resolve(pending).then(()=>{if(this.destroyed||token!==this.loadToken)return;return this.chart.setMarket({symbol:this.symbol(),timeframe:velaTimeframe(this.options.timeframe),data:this.bars});}).then(()=>{
+      this.readyPromise=Promise.resolve(pending).catch(()=>{}).then(()=>{if(this.destroyed||token!==this.loadToken)return;return this.chart.setMarket({symbol:this.symbol(),timeframe:velaTimeframe(this.options.timeframe),data:this.bars});}).then(()=>{
         if(this.destroyed||token!==this.loadToken)return;
         this.restoreIndicatorLedger(ledger);this.applyStudies();
         if(!identityChanged&&hadData&&viewport)this.restoreViewport(viewport);
@@ -416,7 +418,7 @@ export class ChartSurface {
     this.refreshSources();
     const token = ++this.loadToken;
     const pending = this.readyPromise;
-    this.readyPromise = Promise.resolve(pending).then(() => {
+    this.readyPromise = Promise.resolve(pending).catch(()=>{}).then(() => {
       if (this.destroyed || token !== this.loadToken) return;
       return this.chart.setMarket({ symbol: this.symbol(), timeframe: velaTimeframe(this.options.timeframe), data: this.bars });
     }).then(() => {
@@ -458,11 +460,21 @@ export class ChartSurface {
 
   applyStudies() {
     if (this.destroyed) return;
-    for (const handle of this.comparisonHandles) handle.remove();
-    this.comparisonHandles = [];
+    // Quotes refresh data, not the indicator document. Recreating native layers
+    // here churns canvases and enters the workspace's edit/undo machinery.
+    const live = new Set(this.chart.indicators());
+    const remaining = this.comparisonHandles.filter(handle=>live.has(handle));
+    const next = [];
     for (const item of this.comparisonSupported?this.options.comparisons || []:[]) {
-      this.comparisonHandles.push(this.chart.addNativeIndicator(HOST_COMPARE, { inputs: { symbol: this.symbol(item.asset), color: item.asset?.color || '#8b9cff' } }));
+      const inputs = { symbol: this.symbol(item.asset), color: item.asset?.color || '#8b9cff' };
+      const index = remaining.findIndex(handle=>handle.nativeType===HOST_COMPARE&&handle.inputValues().symbol===inputs.symbol);
+      const handle = index<0 ? this.chart.addNativeIndicator(HOST_COMPARE,{inputs}) : remaining.splice(index,1)[0];
+      if(index>=0&&handle.inputValues().color!==inputs.color)handle.setInputs?.(inputs);
+      next.push(handle);
     }
+    for(const handle of remaining)handle.remove();
+    this.comparisonHandles = next;
+    for(const refresh of this.comparisonListeners)refresh();
     this.syncComparisonScale();
     if (this.options.showMA && !this.maHandle) this.maHandle = this.chart.addNativeIndicator('sma', { inputs: { length: 20, source: 'Close', color: '#d7b275' } });
     if (!this.options.showMA && this.maHandle) { this.maHandle.remove(); this.maHandle = null; }
