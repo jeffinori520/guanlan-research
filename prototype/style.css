@@ -561,7 +561,30 @@ body.tv-mobile .replay-bar{bottom:calc(98px + env(safe-area-inset-bottom))}
 .watch-col-ext,.watch-col-cap{display:none;font:10px var(--mono);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .watch-col-ext.positive{color:var(--up)}.watch-col-ext.negative{color:var(--red)}
 body.watch-ext-on .watch-col-ext,body.watch-cap-on .watch-col-cap{display:block}
-body.watch-ext-on .watchlist-labels,body.watch-ext-on .watch-row,body.watch-cap-on .watchlist-labels,body.watch-cap-on .watch-row{grid-template-columns:minmax(0,1fr) 58px 46px 50px}
-body.watch-ext-on.watch-cap-on .watchlist-labels,body.watch-ext-on.watch-cap-on .watch-row{grid-template-columns:minmax(0,1fr) 56px 44px 50px 38px;column-gap:3px}
-body.watch-ext-on.watch-cap-on .watch-row .watch-price,body.watch-ext-on.watch-cap-on .watch-row .watch-change{font-size:12px}
+/* Columns and type scale with the list's own width (container units), so dragging the sidebar resizes them live. */
+.watchlist{container:watchlist/inline-size}
+.watchlist-labels,.watch-row{--wl-c-price:clamp(52px,19cqi,120px);--wl-c-chg:clamp(42px,14.5cqi,84px);--wl-c-ext:clamp(48px,16.5cqi,96px);--wl-c-cap:clamp(34px,12cqi,72px);--wl-fs:clamp(11.5px,4.2cqi,14.5px)}
+.watchlist .watchlist-labels,.watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg)}
+body.watch-ext-on .watchlist .watchlist-labels,body.watch-ext-on .watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg) var(--wl-c-ext)}
+body.watch-cap-on .watchlist .watchlist-labels,body.watch-cap-on .watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg) var(--wl-c-cap)}
+body.watch-ext-on.watch-cap-on .watchlist .watchlist-labels,body.watch-ext-on.watch-cap-on .watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg) var(--wl-c-ext) var(--wl-c-cap);column-gap:3px}
+body:not(.tv-mobile) .watchlist .watch-row .watch-price,body:not(.tv-mobile) .watchlist .watch-row .watch-change,body:not(.tv-mobile) .watchlist .watch-asset strong{font-size:var(--wl-fs)}
+body:not(.tv-mobile) .watchlist .watch-col-ext,body:not(.tv-mobile) .watchlist .watch-col-cap{font-size:calc(var(--wl-fs) - 2px)}
+@container watchlist (max-width:280px){
+ body.watch-cap-on .watchlist .watch-col-cap{display:none}
+ body.watch-cap-on .watchlist .watchlist-labels,body.watch-cap-on .watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg)}
+ body.watch-ext-on.watch-cap-on .watchlist .watchlist-labels,body.watch-ext-on.watch-cap-on .watchlist .watch-row{grid-template-columns:minmax(0,1fr) var(--wl-c-price) var(--wl-c-chg) var(--wl-c-ext)}
+}
+/* Extended-session cell: change % with the session price in small type underneath. */
+body.watch-ext-on .watch-row .watch-col-ext{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;line-height:1.15;min-width:0}
+.watch-ext-pct,.watch-ext-price{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch-ext-price{font-size:.78em;color:var(--muted)}
+/* Sortable column headers */
+.watchlist-labels>.watch-sort{min-width:0;margin:0;padding:1px 0;border:0;border-radius:3px;background:none;color:inherit;font:inherit;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.watchlist-labels>.watch-sort:first-child{text-align:left}
+.watchlist-labels>.watch-sort:hover,.watchlist-labels>.watch-sort.sorted{color:var(--text)}
+.watchlist-labels>.watch-sort.sorted{text-overflow:clip}
+.watchlist-labels>.watch-sort.sorted::after{content:"";display:inline-block;width:0;height:0;margin-left:2px;vertical-align:middle;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid currentColor}
+.watchlist-labels>.watch-sort.sorted[data-sort-dir=asc]::after{border-top:0;border-bottom:4px solid currentColor}
+.watchlist-labels>.watch-sort:focus-visible{outline:1px solid var(--mint);outline-offset:1px}
 body.tv-mobile .watch-col-ext,body.tv-mobile .watch-col-cap{display:none!important}

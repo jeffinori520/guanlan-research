@@ -21,8 +21,34 @@ export function patchVelaSource(source){
  replace('this.onLeave = () => {\n      this.cursorX = NaN;', 'this.onLeave = (event) => {\n      if(event?.pointerType === "touch")return;\n      this.cursorX = NaN;');
  const start=source.indexOf('    this.onWheel = (e) => {'),end=source.indexOf('\n    };',start);
  if(start<0||end<0)throw Error('Vela wheel handler missing');
- let wheel=source.slice(start,end).replace('const { x, y } = this.local(e);','const { x, y } = this.local(e);\n      const factor=e.deltaMode===1?32:e.deltaMode===2?400:1,dx=e.deltaX*factor,dy=Math.max(-180,Math.min(180,e.deltaY*factor));');
- wheel=wheel.replaceAll('WHEEL_ZOOM_K','(this.guanlanWheelZoomK ?? WHEEL_ZOOM_K)').replaceAll('e.deltaY !== 0','dy !== 0').replaceAll('e.deltaY * WHEEL','dy * WHEEL').replace('wheelPanDelta(e.deltaX, e.deltaY,','wheelPanDelta(dx, e.deltaY*factor,');source=source.slice(0,start)+wheel+source.slice(end);
+ // Wheel zoom, matched to TradingView: deltas normalised across deltaMode (Firefox reports lines),
+ // at most one standard notch (100px) per event, and each notch compounds on the pending target
+ // so rapid notches during the smooth-zoom glide are not partly lost.
+ let wheel=source.slice(start,end);
+ const wheelEdits=[
+  ['const { x, y } = this.local(e);','const { x, y } = this.local(e);\n      const factor=e.deltaMode===1?32:e.deltaMode===2?400:1,dx=e.deltaX*factor,dy=Math.max(-180,Math.min(180,e.deltaY*factor)),zy=Math.max(-100,Math.min(100,e.deltaY*factor));'],
+  ['e.deltaY !== 0','dy !== 0'],
+  ['e.deltaY * WHEEL_PRICE_DRAG_PX','dy * WHEEL_PRICE_DRAG_PX'],
+  ['wheelPanDelta(e.deltaX, e.deltaY,','wheelPanDelta(dx, e.deltaY*factor,'],
+  ['clampBarSpacing(vp.barSpacing * Math.exp(-e.deltaY * WHEEL_ZOOM_K))','clampBarSpacing((this.deps.zoomTarget?.() || vp.barSpacing) * Math.exp(-zy * (this.guanlanWheelZoomK ?? WHEEL_ZOOM_K)))'],
+ ];
+ for(const [from,to] of wheelEdits){if(!wheel.includes(from))throw Error(`Vela wheel patch missing: ${from}`);wheel=wheel.replace(from,to);}
+ source=source.slice(0,start)+wheel+source.slice(end);
+ replace('zoomTo: (target, anchorLogical, anchorX) => this.zoomTo(target, anchorLogical, anchorX),','zoomTo: (target, anchorLogical, anchorX) => this.zoomTo(target, anchorLogical, anchorX),\n      zoomTarget: () => this.targetBarSpacing,');
+ // TradingView shows a horizontal line's / ray's price as a chip on the price axis in the line colour.
+ replace(`      if (!d.visible || typeof d.shapes !== "function") continue;
+      const rect = proj.paneRect ? proj.paneRect(d.paneId) : void 0;
+      if (rect === null || rect && rect.height <= 0) continue;`,`      const levelLine = (d.type === "hline" || d.type === "hray") && d.anchors?.[0] != null;
+      if (!d.visible || typeof d.shapes !== "function" && !levelLine) continue;
+      const rect = proj.paneRect ? proj.paneRect(d.paneId) : void 0;
+      if (rect === null || rect && rect.height <= 0) continue;
+      if (levelLine) {
+        const value = d.anchors[0].price, y = proj.yOf(value, d.paneId);
+        if (y == null || rect && (y < rect.top || y > rect.top + rect.height)) continue;
+        if (d.type === "hray" && proj.xOf(d.anchors[0].time) >= proj.width) continue;
+        this.axisChip(ctx, proj.width + 1, y - AXIS_CHIP_H / 2, this.i18n.format.price(value, { decimals: proj.priceDecimals?.(d.paneId) ?? Math.max(2, valueDecimals(value)), grouping: false, surface: "drawing" }), d.style.lineColor, "left");
+        continue;
+      }`);
  replace('var CANDLE_BODY_MIN_SPACING = 3;', 'var CANDLE_BODY_MIN_SPACING = 1.1;');
  replace('var CANDLE_WICK_W = 1.5;', 'var CANDLE_WICK_W = 1.25;');
  replace('var CANDLE_AGG_MAX_SPACING = 1;', 'var CANDLE_AGG_MAX_SPACING = 0.45;');

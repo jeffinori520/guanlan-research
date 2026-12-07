@@ -6,6 +6,19 @@ const LAYOUT_PANEL_SELECTORS = {
   navigation: '.navigation', marketRibbon: '.market-ribbon', drawingToolbar: '.drawing-toolbar',
   watchlist: '.watchlist', ai: '.ai-panel', bottom: '.bottom-panel',
 };
+// TradingView-style side rails: one click shows or hides the panel on that side.
+const LAYOUT_RAILS = {
+  left: { label: '左侧面板', items: ['navigation', 'drawingToolbar'] },
+  right: { label: '右侧面板', items: ['watchlist', 'ai', 'bottom'] },
+};
+const LAYOUT_RAIL_ICONS = {
+  navigation: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  drawingToolbar: '<path d="m4 20 4.5-1L19 8.5 15.5 5 5 15.5 4 20Z"/><path d="m13.5 7 3.5 3.5"/>',
+  watchlist: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  ai: '<path d="M12 3l2.2 5.3L19.5 10l-5.3 2.2L12 17.5l-2.2-5.3L4.5 10l5.3-1.7L12 3Z"/>',
+  bottom: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>',
+};
+const LAYOUT_RAIL_WIDTH = 38;
 const LAYOUT_SIZE_DEFAULTS = { navigation: 174, sidebar: 307, bottom: 147, watchlistRatio: 0.43 };
 const layoutClamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const layoutCopy = value => JSON.parse(JSON.stringify(value));
@@ -68,6 +81,7 @@ export class WorkspaceLayout {
     this.snapshot(this.shell);
     this.shell.classList.add('wl-managed');
     this.installManager();
+    this.installRails();
     this.installCloseButtons();
     this.installOuterHandles();
     this.listen(this.document, 'pointerdown', event => {
@@ -205,12 +219,46 @@ export class WorkspaceLayout {
     this.menuHeading.textContent = this.workspace === 'compare' ? '跨资产比较 · 面板' : '全球市场 · 面板';
   }
 
+  installRails() {
+    this.railButtons = [];
+    for (const [side, rail] of Object.entries(LAYOUT_RAILS)) {
+      const bar = this.element('div', `wl-rail wl-rail-${side}`);
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', rail.label);
+      bar.setAttribute('aria-orientation', 'vertical');
+      for (const id of rail.items) {
+        if (!this.panels[id]) continue;
+        const button = this.element('button', 'wl-rail-button');
+        button.type = 'button';
+        button.dataset.wlRail = id;
+        button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${LAYOUT_RAIL_ICONS[id]}</svg>`;
+        bar.append(button);
+        this.railButtons.push(button);
+        this.listen(button, 'click', event => { event.preventDefault(); event.stopPropagation(); this.togglePanel(id); });
+      }
+      // Both rails are outer shell columns: full window height, outside navigation and terminal.
+      if (side === 'left') this.shell.prepend(bar); else this.shell.append(bar);
+      this.owned.push(bar);
+    }
+  }
+
+  refreshRails() {
+    for (const button of this.railButtons) {
+      const id = button.dataset.wlRail;
+      const open = this.current().panels[id];
+      const label = `${open ? '隐藏' : '显示'}${LAYOUT_PANEL_LABELS[id]}`;
+      button.setAttribute('aria-pressed', String(open));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    }
+  }
+
   installCloseButtons() {
     for (const [id, panel] of Object.entries(this.panels)) {
       if (!panel) continue;
       const button = this.element('button', `wl-panel-close${['navigation', 'marketRibbon'].includes(id) ? ' wl-close-corner' : ''}`, '×');
       button.type = 'button';
-      button.title = `关闭${LAYOUT_PANEL_LABELS[id]}，可从“面板”重新打开`;
+      button.title = `关闭${LAYOUT_PANEL_LABELS[id]}，可从侧边栏或“面板”重新打开`;
       button.setAttribute('aria-label', `关闭${LAYOUT_PANEL_LABELS[id]}`);
       if (id === 'drawingToolbar') panel.prepend(button);
       else (panel.querySelector('header') || panel).append(button);
@@ -307,8 +355,11 @@ export class WorkspaceLayout {
     const navWidth = panels.navigation ? (compactNavigation ? 62 : layoutClamp(sizes.navigation, navMin, navMax)) : 0;
     this.metrics.navigation = { value: navWidth, min: navMin, max: navMax, span: width, sign: 1 };
     this.style(this.shell, '--wl-nav-width', `${navWidth}px`);
+    const railWidth = mobile || !this.railButtons.length ? '0px' : `${LAYOUT_RAIL_WIDTH}px`;
+    this.style(this.shell, '--wl-rail-left', railWidth);
+    this.style(this.shell, '--wl-rail-right', railWidth);
     this.shell.classList.toggle('wl-nav-expanded', navWidth >= 150 && !mobile);
-    const terminalWidth = width - navWidth;
+    const terminalWidth = width - navWidth - (mobile ? 0 : this.railButtons.length ? 2 * LAYOUT_RAIL_WIDTH : 0);
     const sidebarMax = Math.max(240, Math.min(560, terminalWidth - 320));
     const sidebarWidth = mobile ? terminalWidth : layoutClamp(sizes.sidebar, 240, sidebarMax);
     this.metrics.sidebar = { value: sidebarWidth, min: 240, max: sidebarMax, span: terminalWidth, sign: -1 };
@@ -355,6 +406,7 @@ export class WorkspaceLayout {
       handle.hidden = type === 'sidebar' ? mobile || !sidebarVisible : type === 'watchlistRatio' ? !(panels.watchlist && panels.ai) : type.startsWith('grid') ? mobile : !panels[type];
     }
     this.refreshManager();
+    this.refreshRails();
     this.positionManager();
   }
 

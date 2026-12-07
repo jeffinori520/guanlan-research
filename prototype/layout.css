@@ -1,6 +1,8 @@
-.wl-managed.app-shell{grid-template-columns:var(--wl-nav-width,174px) minmax(0,1fr);min-height:0}
-.wl-managed .terminal{grid-column:2;grid-row:1;min-height:0}
-.wl-managed .navigation{grid-column:1;grid-row:1;position:relative;min-width:0;overflow-y:auto;overflow-x:hidden}
+.wl-managed.app-shell{grid-template-columns:var(--wl-rail-left,0px) var(--wl-nav-width,174px) minmax(0,1fr) var(--wl-rail-right,0px);min-height:0}
+.wl-managed>.wl-rail-left{grid-column:1;grid-row:1}
+.wl-managed>.wl-rail-right{grid-column:4;grid-row:1}
+.wl-managed .terminal{grid-column:3;grid-row:1;min-height:0}
+.wl-managed .navigation{grid-column:2;grid-row:1;position:relative;min-width:0;overflow-y:auto;overflow-x:hidden}
 .wl-managed .market-ribbon{position:relative;padding-right:22px}
 .wl-managed .chart-stage{min-height:0}
 .wl-managed .chart-grid{position:relative;grid-template-columns:var(--wl-grid-columns,minmax(0,1fr));grid-template-rows:var(--wl-grid-rows,minmax(0,1fr))}
@@ -77,3 +79,11 @@
 .wl-managed.wl-mobile .wl-manager-button{padding:3px 6px;font-size:10px}
 @media(max-width:520px){.wl-managed .workspace-actions{gap:3px}.wl-managed .demo-badge{display:none}.wl-managed .bottom-tabs{gap:8px}.wl-managed .bottom-tabs>.wl-panel-close{width:20px}.wl-managed .watchlist>header,.wl-managed .ai-panel>header{padding-right:6px}}
 @media(prefers-reduced-motion:reduce){.wl-separator:after{transition:none}}
+.wl-rail{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:38px;min-height:0;padding:8px 0;background:var(--surface)}
+.wl-rail-left{border-right:1px solid var(--line-soft)}
+.wl-rail-right{border-left:1px solid var(--line)}
+.wl-rail-button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:5px;color:var(--muted);background:transparent;cursor:pointer}
+.wl-rail-button:hover{color:var(--text);background:var(--raised)}
+.wl-rail-button[aria-pressed=true]{color:var(--mint);background:var(--mint-bg)}
+.wl-rail-button:focus-visible{outline:1px solid var(--mint);outline-offset:1px}
+.wl-managed.wl-mobile .wl-rail,body.tv-mobile .wl-rail{display:none}
