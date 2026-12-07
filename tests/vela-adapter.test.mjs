@@ -352,7 +352,7 @@ test('comparison sources reuse only matching legacy snapshots and prefer the cur
 test('app rebuild captures stable persistence keys and preserves native state / viewport', () => {
   const source = readFileSync(new URL('../prototype/app.js', import.meta.url), 'utf8');
   const comparisonHelpers = source.slice(source.indexOf('function comparisonSource('), source.indexOf('function updateComparisonStatus('));
-  const functionSource = source.slice(source.indexOf('function renderCharts(){'), source.indexOf('function updateNativeToolbar(){'));
+  const functionSource = source.slice(source.indexOf('function renderCharts('),source.indexOf('function updateNativeToolbar(){'));
   const created = [], nodes = new Map(), loadedCards = [], providerRequests = [];
   let dirtyCalls = 0;
   const node = (selector) => {

@@ -76,7 +76,7 @@ export function createLiveQuoteHub() {
         send("set_auth_token", [validAuth ? session.authToken : "unauthorized_user_token"]);
         send("set_locale", ["en", "US"]);
         send("quote_create_session", [tvQuoteSession]);
-        send("quote_set_fields", [tvQuoteSession, "lp", "lp_time", "ch", "chp", "rtc", "rtc_time", "rch", "rchp", "ntc", "ntc_time", "nch", "nchp", "current_session", "exchange_traded_night_name", "volume", "high_price", "low_price", "open_price", "prev_close_price", "update_mode"]);
+        send("quote_set_fields", [tvQuoteSession, "market_cap_basic", "lp", "lp_time", "ch", "chp", "rtc", "rtc_time", "rch", "rchp", "ntc", "ntc_time", "nch", "nchp", "current_session", "exchange_traded_night_name", "volume", "high_price", "low_price", "open_price", "prev_close_price", "update_mode"]);
         syncTVSubs();
       });
       ws.on("message", (raw) => {
@@ -110,7 +110,7 @@ export function createLiveQuoteHub() {
                   prevClose: finite(merged.prev_close_price),
                   volume: finite(merged.volume),
                   time: lpTime,
-                  extended: ext,
+                  extended: ext, marketCap: finite(merged.market_cap_basic),
                   receivedAt:nowSeconds(),delay:tvDelay(merged.update_mode),access:validAuth?"account":"public"
                 };
                 tvState.set(sym, quote);

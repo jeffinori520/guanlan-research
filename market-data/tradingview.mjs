@@ -67,8 +67,8 @@ export async function fetchTradingView({ mapping, timeframe, limit, from, to, se
       const bars=validateBars([...collected.values()]).bars.filter(b=>(from===undefined||b.time>=from)&&(to===undefined||b.time<to)).slice(-limit);
       if(!bars.length){fail(new MarketError('TV_NO_DATA','TradingView 没有提供该标的或周期数据，可能需要交易所订阅'));return;}
       finished=true;clean();
-      const price=finite(quoteValues.lp), time=finite(quoteValues.lp_time), ext=parseTVExtended(quoteValues, time), qTime=time;
-      const q=price!==null&&qTime!==null?{price,change:finite(quoteValues.ch),changePercent:finite(quoteValues.chp),time:qTime,timeMeaning:'quote',basis:'TradingView 源提供的最新报价及涨跌',extended:ext}:{...quoteFromBars(bars),extended:ext};
+      const price=finite(quoteValues.lp), time=finite(quoteValues.lp_time), ext=parseTVExtended(quoteValues, time), qTime=time, marketCap=finite(quoteValues.market_cap_basic);
+      const q=price!==null&&qTime!==null?{price,change:finite(quoteValues.ch),changePercent:finite(quoteValues.chp),time:qTime,timeMeaning:'quote',basis:'TradingView 源提供的最新报价及涨跌',extended:ext,marketCap}:{...quoteFromBars(bars),extended:ext,marketCap};
       const warnings=['TradingView 公开图表协议不是官方稳定行情 API，接口和访问权限可能变化。'];
       if(!authenticated)warnings.push('当前使用公开匿名数据；未读取原 OpenChart 账户或凭据。');
       else warnings.push('此返回只证明本次标的/周期通过账户通道取得数据；TradingView 方案不等于每个交易所的实时行情订阅。');
@@ -86,7 +86,7 @@ export async function fetchTradingView({ mapping, timeframe, limit, from, to, se
     socket.on('open',()=>{
       if(finished||requestSignal?.aborted){abort();return;}
       send('set_auth_token',[authenticated?session.authToken:'unauthorized_user_token']);send('set_locale',['en','US']);
-      send('quote_create_session',[quote]);send('quote_set_fields',[quote,'lp','lp_time','ch','chp','rtc','rtc_time','rch','rchp','ntc','ntc_time','nch','nchp','current_session','exchange_traded_night_name','short_name','type','exchange','currency_code']);send('quote_add_symbols',[quote,mapping.symbol]);
+      send('quote_create_session',[quote]);send('quote_set_fields',[quote,'market_cap_basic','lp','lp_time','ch','chp','rtc','rtc_time','rch','rchp','ntc','ntc_time','nch','nchp','current_session','exchange_traded_night_name','short_name','type','exchange','currency_code']);send('quote_add_symbols',[quote,mapping.symbol]);
       send('chart_create_session',[chart,'']);send('resolve_symbol',[chart,'sds_sym_1','='+JSON.stringify({symbol:mapping.symbol,adjustment:'none',backadjustment:'default'})]);
       send('create_series',[chart,'sds_1','s1','sds_sym_1',TV_INTERVALS[timeframe],limit,'']);
       if(from!==undefined||to!==undefined){const end=to??Math.floor(Date.now()/1000),begin=from??Math.max(0,end-limit*TIMEFRAME_SECONDS[timeframe]*5);send('modify_series',[chart,'sds_1','s1','sds_sym_1',TV_INTERVALS[timeframe],`r,${Math.floor(begin)}:${Math.ceil(end)-1}`]);}

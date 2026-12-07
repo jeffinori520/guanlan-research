@@ -29,7 +29,7 @@ export function layoutNormalizeState(input) {
       bottom: layoutNumber(sizes.bottom, 147, 48, 560),
       watchlistRatio: layoutNumber(sizes.watchlistRatio, 0.43, 0.1, 0.9),
     };
-    for (const count of ['1', '2', '4']) {
+    for (const count of ['1', '2', '3', '4']) {
       const grid = layoutRecord(grids[count]);
       next.grids[count] = { x: layoutNumber(grid.x, 0.5, 0.1, 0.9), y: layoutNumber(grid.y, 0.5, 0.1, 0.9) };
     }
@@ -281,7 +281,7 @@ export class WorkspaceLayout {
       this.snapshot(this.grid);
       this.grid.dataset.wlCount = String(this.indices.length);
       if (this.indices.length > 1) this.createHandle('gridX', '调整图表左右比例', 'x', this.grid, null, true);
-      if (this.indices.length === 4) this.createHandle('gridY', '调整图表上下比例', 'y', this.grid, null, true);
+      if (this.indices.length >= 3) this.createHandle('gridY', '调整图表上下比例', 'y', this.grid, null, true);
     }
     this.apply();
   }
@@ -340,7 +340,7 @@ export class WorkspaceLayout {
     this.metrics.gridY = { value: y, min: yMin, max: 1 - yMin, span: gridHeight, sign: 1 };
     if (this.grid) {
       this.style(this.grid, '--wl-grid-columns', this.indices.length > 1 ? `${x}fr ${1 - x}fr` : 'minmax(0, 1fr)');
-      this.style(this.grid, '--wl-grid-rows', this.indices.length === 4 ? `${y}fr ${1 - y}fr` : 'minmax(0, 1fr)');
+      this.style(this.grid, '--wl-grid-rows', this.indices.length >= 3 ? `${y}fr ${1 - y}fr` : 'minmax(0, 1fr)');
       this.style(this.grid, '--wl-grid-x', `${x * 100}%`);
       this.style(this.grid, '--wl-grid-y', `${y * 100}%`);
     }

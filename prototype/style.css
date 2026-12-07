@@ -554,3 +554,14 @@ body.tv-mobile .watchlist-tabs .watch-tab-circle.is-two{font-size:10px!important
 .replay-speed{height:28px;padding:0 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:500 12px var(--mono);flex:none}
 .replay-status{font:500 11.5px var(--mono);color:var(--muted);padding:0 6px;white-space:nowrap;flex:none}
 body.tv-mobile .replay-bar{bottom:calc(98px + env(safe-area-inset-bottom))}
+/* Chart header: remove-chart button before the ··· menu */
+.chart-remove-btn{padding:0 3px}.chart-remove-btn svg{width:14px;height:14px}
+.chart-remove-btn:hover{color:var(--red)}
+/* Watchlist optional columns: extended-session change % and market cap (toggle in the list header menu) */
+.watch-col-ext,.watch-col-cap{display:none;font:10px var(--mono);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.watch-col-ext.positive{color:var(--up)}.watch-col-ext.negative{color:var(--red)}
+body.watch-ext-on .watch-col-ext,body.watch-cap-on .watch-col-cap{display:block}
+body.watch-ext-on .watchlist-labels,body.watch-ext-on .watch-row,body.watch-cap-on .watchlist-labels,body.watch-cap-on .watch-row{grid-template-columns:minmax(0,1fr) 58px 46px 50px}
+body.watch-ext-on.watch-cap-on .watchlist-labels,body.watch-ext-on.watch-cap-on .watch-row{grid-template-columns:minmax(0,1fr) 56px 44px 50px 38px;column-gap:3px}
+body.watch-ext-on.watch-cap-on .watch-row .watch-price,body.watch-ext-on.watch-cap-on .watch-row .watch-change{font-size:12px}
+body.tv-mobile .watch-col-ext,body.tv-mobile .watch-col-cap{display:none!important}

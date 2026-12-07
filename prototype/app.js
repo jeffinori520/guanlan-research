@@ -104,7 +104,7 @@ try {
     for(const c of [...stored.global,...(stored.compare||[])])for(const id of [c?.assetId,...(c?.comparisons||[])])ensureAsset(id);
     const validConfig=c=>ASSETS.some(a=>a.id===c?.assetId)&&TIMEFRAMES.has(c.timeframe)&&Array.isArray(c.comparisons)&&c.comparisons.every(id=>ASSETS.some(a=>a.id===id));
     if(stored.global.every(validConfig)&&stored.compare?.length===1&&stored.compare.every(validConfig)) {
-      state={...state,...stored,layout:[1,2,4].includes(stored.layout)?stored.layout:4,active:Number.isInteger(stored.active)&&stored.active>=0&&stored.active<4?stored.active:0,workspace:stored.workspace==='compare'?'compare':'global',notes:Array.isArray(stored.notes)?stored.notes:[],alerts:Array.isArray(stored.alerts)?stored.alerts:[],drawings:stored.drawings&&typeof stored.drawings==='object'?stored.drawings:{}};
+      state={...state,...stored,layout:[0,1,2,3,4].includes(stored.layout)?stored.layout:4,active:Number.isInteger(stored.active)&&stored.active>=0&&stored.active<4?stored.active:0,workspace:stored.workspace==='compare'?'compare':'global',notes:Array.isArray(stored.notes)?stored.notes:[],alerts:Array.isArray(stored.alerts)?stored.alerts:[],drawings:stored.drawings&&typeof stored.drawings==='object'?stored.drawings:{}};
       saved=true;
     }
   }
@@ -282,6 +282,18 @@ function showWatchTabTip(btn){
   watchTabTipEl.style.left=`${Math.round(left)}px`;
   watchTabTipEl.style.top=`${Math.round(Math.max(36,r.top-8))}px`;
 }
+// Hide every built-in market list (and 全部) in one step; 自选 and user lists stay.
+// Hidden lists can be restored one by one in “新建或管理列表”.
+const predefinedWatchTabs=()=>orderedWatchTabKeys().filter(g=>g==='all'||(builtinWatchGroups().includes(g)&&!customWatchGroups.includes(g)));
+function predefinedWatchMenuHTML(){return predefinedWatchTabs().length?`<button type="button" class="danger" data-delete-predefined-watch="1"><span>🗑 一键删除全部预设列表</span></button>`:'';}
+function deletePredefinedWatchGroups(){
+  const targets=predefinedWatchTabs();if(!targets.length)return;
+  if(!confirm(`删除全部 ${targets.length} 个预设列表（${targets.map(g=>g==='all'?'全部':g).join('、')}）？\n“自选”和自建列表会保留，可在“新建或管理列表”中恢复。`))return;
+  for(const g of targets)hiddenWatchGroups.add(g);hiddenWatchGroups.delete('自选');saveHiddenWatchGroups();
+  saveWatchGroupOrder(watchGroupOrder.filter(x=>!targets.includes(x)));
+  watchGroup=orderedWatchTabKeys()[0]||'自选';try{localStorage.setItem(WATCH_GROUP_KEY,watchGroup);}catch{}
+  renderWatchlist();toast(`已删除 ${targets.length} 个预设列表`);
+}
 function deleteWatchGroup(grp){
   const keys=orderedWatchTabKeys();
   if(!keys.includes(grp))return false;
@@ -330,7 +342,7 @@ function openWatchTabContextMenu(groupKey,point){
   }else{
     html='<div class="watch-group-menu-title">市场列表</div>';
   }
-  html+=`<button type="button" data-manage-watch-groups="1"><span>＋ 新建或管理列表…</span></button>`;
+  html+=`<button type="button" data-manage-watch-groups="1"><span>＋ 新建或管理列表…</span></button>${predefinedWatchMenuHTML()}`;
   menu.innerHTML=html;
   menu.hidden=false;
   const mw=menu.offsetWidth||190,mh=menu.offsetHeight||160;
@@ -351,7 +363,7 @@ function openWatchHeaderMenu(anchorBtn){
     const isAll=g==='all',label=isAll?'全部':g,glyph=watchTabGlyph(g,keys),cnt=orderedWatchItems(g).length,act=watchGroup===g;
     return `<div class="watch-hdr-row"><button type="button" class="${act?'active':''}" data-select-watch-tab="${escapeHTML(g)}"><span class="watch-hdr-main"><i class="watch-hdr-dot${act?' active':''}">${escapeHTML(glyph)}</i><span>${escapeHTML(label)}</span></span><small class="muted">${cnt}${act?' ✓':''}</small></button>${canDel?`<button type="button" class="watch-hdr-del" data-delete-watch-tab="${escapeHTML(g)}" title="删除列表「${escapeHTML(label)}」" aria-label="删除列表 ${escapeHTML(label)}">×</button>`:''}</div>`;
   }).join('');
-  menu.innerHTML=`<div class="watch-group-menu-title">切换或管理市场列表</div>${rows}<div class="watch-group-menu-sep"></div><button type="button" data-manage-watch-groups="1"><span>＋ 新建或管理列表…</span></button>`;
+  menu.innerHTML=`<div class="watch-group-menu-title">切换或管理市场列表</div>${rows}<div class="watch-group-menu-sep"></div><button type="button" data-manage-watch-groups="1"><span>＋ 新建或管理列表…</span></button>${predefinedWatchMenuHTML()}<div class="watch-group-menu-sep"></div><div class="watch-group-menu-title">显示列</div><button type="button" data-toggle-watch-col="ext"><span>${watchCols.ext?'☑':'☐'} 盘前 / 盘后 / 隔夜 涨跌%</span></button><button type="button" data-toggle-watch-col="cap"><span>${watchCols.cap?'☑':'☐'} 市值</span></button>`;
   menu.hidden=false;
   const r=anchorBtn.getBoundingClientRect(),mw=menu.offsetWidth||215,mh=menu.offsetHeight||280;
   const left=Math.max(8,Math.min(r.left,window.innerWidth-mw-8));
@@ -667,7 +679,7 @@ function updateChartOHLCV(index,hoverTimeSec=null){
   el.innerHTML=`<span>开=<i>${escapeHTML(formatPrice(a,bar.open))}</i></span><span>高=<i>${escapeHTML(formatPrice(a,bar.high))}</i></span><span>低=<i>${escapeHTML(formatPrice(a,bar.low))}</i></span><span>收=<i>${escapeHTML(formatPrice(a,bar.close))}</i></span><span><i>${escapeHTML(deltaStr)} (${escapeHTML(pctStr)})</i></span>${volHtml}`;
   card.classList.add('has-ohlcv');
 }
-function renderWatchlist(){if(draggingWatchId){watchRenderDeferred=true;return;}renderWatchTabs();bindWatchlistDnD();const all=ASSETS.filter(a=>!a.unavailable&&!hiddenWatchIds.has(a.id));const shown=orderedWatchItems(watchGroup);const count=$('#watch-count');if(count)count.textContent=`${shown.length}/${all.length}`;const box=$('#watchlist-rows');if(!shown.length){box.innerHTML=watchGroup==='自选'?'<div class="no-results">暂无自选品种，点击右上角 ＋ 搜索添加，或点击各行 ⇄ 移入</div>':'<div class="no-results">当前分组暂无品种，可将其他品种拖至此标签或右键移入</div>';renderWatchDetail();scheduleSyncLiveStream();return;}box.innerHTML=shown.map(a=>{const pTxt=Number.isFinite(a.price)?formatPrice(a,a.price):'';return `<div class="watch-row ${a.id===activeConfig().assetId?'active':''}" role="button" tabindex="0" data-watch-id="${escapeHTML(a.id)}" data-select-asset="${escapeHTML(a.id)}" title="长按拖动排序或拖到上方分组标签 · 右键打开菜单 · 点击查看 ${escapeHTML(a.name)}"><span class="watch-asset">${assetIcon(a)}<span><strong><span class="watch-sym-text">${escapeHTML(shortSymbol(a.symbol))}</span>${(()=>{const d=watchDotInfo(a);return `<i class="${d.cls}"${d.hidden?' hidden':''} title="${escapeHTML(d.title)}"></i>`;})()}</strong><small class="watch-sub-name">${escapeHTML(a.name)}</small></span></span><span class="watch-price" data-price-text="${escapeHTML(pTxt)}">${pTxt?renderWatchPriceHTML(a):''}</span><span class="watch-change ${Number.isFinite(a.change)?tone(a.change):''}">${tvWatchChange(a.change)}</span><button type="button" class="watch-del-btn" data-watch-del="${escapeHTML(a.id)}" title="从自选移除 ${escapeHTML(shortSymbol(a.symbol))}" aria-label="移除">${icon('trash')}</button></div>`;}).join('');renderWatchDetail();scheduleSyncLiveStream();}
+function renderWatchlist(){if(draggingWatchId){watchRenderDeferred=true;return;}applyWatchCols();renderWatchTabs();bindWatchlistDnD();const all=ASSETS.filter(a=>!a.unavailable&&!hiddenWatchIds.has(a.id));const shown=orderedWatchItems(watchGroup);const count=$('#watch-count');if(count)count.textContent=`${shown.length}/${all.length}`;const box=$('#watchlist-rows');if(!shown.length){box.innerHTML=watchGroup==='自选'?'<div class="no-results">暂无自选品种，点击右上角 ＋ 搜索添加，或点击各行 ⇄ 移入</div>':'<div class="no-results">当前分组暂无品种，可将其他品种拖至此标签或右键移入</div>';renderWatchDetail();scheduleSyncLiveStream();return;}box.innerHTML=shown.map(a=>{const pTxt=Number.isFinite(a.price)?formatPrice(a,a.price):'';return `<div class="watch-row ${a.id===activeConfig().assetId?'active':''}" role="button" tabindex="0" data-watch-id="${escapeHTML(a.id)}" data-select-asset="${escapeHTML(a.id)}" title="长按拖动排序或拖到上方分组标签 · 右键打开菜单 · 点击查看 ${escapeHTML(a.name)}"><span class="watch-asset">${assetIcon(a)}<span><strong><span class="watch-sym-text">${escapeHTML(shortSymbol(a.symbol))}</span>${(()=>{const d=watchDotInfo(a);return `<i class="${d.cls}"${d.hidden?' hidden':''} title="${escapeHTML(d.title)}"></i>`;})()}</strong><small class="watch-sub-name">${escapeHTML(a.name)}</small></span></span><span class="watch-price" data-price-text="${escapeHTML(pTxt)}">${pTxt?renderWatchPriceHTML(a):''}</span><span class="watch-change ${Number.isFinite(a.change)?tone(a.change):''}">${tvWatchChange(a.change)}</span>${watchExtraCells(a)}<button type="button" class="watch-del-btn" data-watch-del="${escapeHTML(a.id)}" title="从自选移除 ${escapeHTML(shortSymbol(a.symbol))}" aria-label="移除">${icon('trash')}</button></div>`;}).join('');renderWatchDetail();scheduleSyncLiveStream();}
 function renderSourceChoices(c){
   const sources=[...MARKET_SOURCES],id=c.source||'auto';
   if(!sources.some(s=>s.id===id))sources.push({id,name:`${id}（不可用）`});
@@ -686,13 +698,14 @@ const timeframePicker=mountTimeframePicker($('#timeframe-button'),{onSelect:asyn
   const sourceName=MARKET_SOURCES.find(s=>s.id===source)?.name||source;
   if(!supportedTimeframes(c).includes(timeframe)){toast(unsupportedTimeframeMessage(sourceName,timeframe));return;}
   const trigger=$('#timeframe-button');trigger.setAttribute('aria-busy','true');
-  toast(`正在加载 ${tfLabel(timeframe)}…`);
   try{
     // Commit only after real candles arrive; unavailable periods leave the chart intact.
+    // Cached candles (e.g. prefetched favourites) show at once; loadChartData refreshes them.
     const cached=getSnapshot(asset,timeframe,source);
-    if(!(navigator.onLine===false&&cached?.bars?.length))await fetchBars(asset,timeframe,{source,limit:1000});
+    const complete=cached?.bars?.length&&(cached.bars.length>=Math.min(1000,cached.limits?.maxBars||1000)||cached.coverage?.requested>=1000);
+    if(!complete){toast(`正在加载 ${tfLabel(timeframe)}…`);await fetchBars(asset,timeframe,{source,limit:1000});}
     if(sequence!==timeframeSelection||activeConfig()!==c||c.assetId!==asset||(c.source||'auto')!==source||c.timeframe!==previous)return;
-    c.timeframe=timeframe;dirty();renderCharts();
+    c.timeframe=timeframe;dirty();renderCharts(state.active);
   }catch(error){if(sequence===timeframeSelection&&activeConfig()===c)toast(error.message||'行情加载失败');}
   finally{if(sequence===timeframeSelection)trigger.removeAttribute('aria-busy');}
 }});
@@ -701,14 +714,17 @@ function updateControls(clearRange=false){
   const supported=supportedTimeframes(c);
   timeframePicker.update(c.timeframe,supported);
   $('#indicator-toggle').classList.toggle('active',!!c.showMA);$('#indicator-toggle').setAttribute('aria-pressed',String(!!c.showMA));
-  $('#layout-label').textContent=({1:'单图',2:'双图',4:'四图'}[visibleIndices().length]);
+  $('#layout-label').textContent=({0:'空白',1:'单图',2:'双图',3:'三图',4:'四图'}[visibleIndices().length]);
+  const addChartButton=$('[data-add-chart]');if(addChartButton)addChartButton.disabled=state.layout>=4;
+  const customNav=$('#custom-workspaces');if(customNav)customNav.innerHTML=(state.customWorkspaces||[]).map(w=>`<button class="workspace-nav ${state.workspace==='global'&&state.customWorkspace===w.id?'selected':''}" data-custom-workspace="${escapeHTML(w.id)}" title="${escapeHTML(w.name)}"><i class="workspace-dot"></i><span>${escapeHTML(w.name)}</span></button>`).join('');
+  const customTabs=$('#custom-workspace-tabs');if(customTabs)customTabs.innerHTML=(state.customWorkspaces||[]).map(w=>{const on=state.workspace==='global'&&state.customWorkspace===w.id;return `<button role="tab" aria-selected="${on}" class="workspace-tab ${on?'active':''}" data-custom-workspace="${escapeHTML(w.id)}">${icon('grid')}${escapeHTML(w.name)}</button>`;}).join('');
   $('#sync-toggle').classList.toggle('active',state.sync);$('#sync-toggle').setAttribute('aria-pressed',String(state.sync));
   const assets=visibleAssets();$('#ai-context-label').textContent=`基于当前 ${assets.length} 个市场 · ${tfLabel(c.timeframe)}`;
-  $$('[data-workspace]').forEach(b=>{const active=b.dataset.workspace===state.workspace;b.classList.toggle('active',active&&b.classList.contains('workspace-tab'));b.classList.toggle('selected',active&&b.classList.contains('workspace-nav'));if(b.getAttribute('role')==='tab')b.setAttribute('aria-selected',String(active));});
+  $$('[data-workspace]').forEach(b=>{const active=b.dataset.workspace===state.workspace&&!(b.dataset.workspace==='global'&&state.customWorkspace);b.classList.toggle('active',active&&b.classList.contains('workspace-tab'));b.classList.toggle('selected',active&&b.classList.contains('workspace-nav'));if(b.getAttribute('role')==='tab')b.setAttribute('aria-selected',String(active));});
   document.body.classList.toggle('compare-workspace',state.workspace==='compare');$('#compare-heading').hidden=state.workspace!=='compare';
   renderWatchlist();updateRangeControls(clearRange);
 }
-function cardMarkup(c,index){const a=assetById(c.assetId);const comparisons=c.comparisons.map(assetById);return `<article class="chart-card ${index===state.active?'selected':''}" data-chart-index="${index}" aria-label="${escapeHTML(a.name)}图表${index===state.active?'，活动图':''}"><div class="chart-surface" id="chart-surface-${index}"></div><div class="chart-tv-overlay"><div class="chart-tv-row1"><header class="chart-card-head">${assetIcon(a)}<button class="asset-title" data-card-symbol="${index}" title="更换品种"><strong>${escapeHTML(a.name)}<span class="muted"> / ${escapeHTML(a.symbol)}</span></strong><small>${escapeHTML(a.market)} · ${escapeHTML(a.exchange)}</small></button><span class="chart-period">${tfLabel(c.timeframe)}</span><span class="chart-replay-badge" data-chart-replay="${index}" hidden>回放中</span><button type="button" class="chart-more-btn" data-chart-more="${index}" title="更多操作：添加警报 / 添加到自选表 / 笔记" aria-label="更多操作">···</button><div class="chart-quote"><strong>${formatPrice(a,a.price)}</strong><span class="${tone(a.change)}">${sign(a.change)}</span><span class="source-label">等待行情</span></div><div class="chart-ohlcv" data-chart-ohlcv="${index}"></div></header><div class="chart-head-right"><button class="icon-button" data-card-compare="${index}" aria-label="为${escapeHTML(a.name)}添加比较" title="添加比较">${icon('pluscircle')}</button><button class="icon-button" data-focus-chart="${index}" aria-label="聚焦${escapeHTML(a.name)}图表" title="聚焦图表">${icon('expand')}</button></div></div><div class="chart-tv-meta-row"><button class="card-data-detail" data-card-source="${index}">正在请求真实行情</button><span class="chart-ext-badge" data-chart-ext="${index}" hidden></span></div>${comparisons.length||state.workspace==='compare'?`<div class="comparison-legend"><span class="legend-chip" style="--legend-color:${a.color}"><i></i>${escapeHTML(a.symbol)}</span>${comparisons.map(x=>`<span class="legend-chip" style="--legend-color:${x.color}"><i></i>${escapeHTML(x.symbol)}<button data-remove-comparison="${x.id}" data-card="${index}" aria-label="移除 ${escapeHTML(x.name)} 比较">×</button></span>`).join('')}<span class="legend-note">叠加线按可见首点相对变化缩放</span></div>`:''}</div><div class="chart-bottom-actions"><button class="history-load-button" data-load-history="${index}">加载更早历史</button><button class="range-ai-button" data-range-ai="${index}">AI 区间分析</button></div><div class="chart-feed-message" data-feed-index="${index}">加载行情…</div></article>`;}
+function cardMarkup(c,index){const a=assetById(c.assetId);const comparisons=c.comparisons.map(assetById);return `<article class="chart-card ${index===state.active?'selected':''}" data-chart-index="${index}" aria-label="${escapeHTML(a.name)}图表${index===state.active?'，活动图':''}"><div class="chart-surface" id="chart-surface-${index}"></div><div class="chart-tv-overlay"><div class="chart-tv-row1"><header class="chart-card-head">${assetIcon(a)}<button class="asset-title" data-card-symbol="${index}" title="更换品种"><strong>${escapeHTML(a.name)}<span class="muted"> / ${escapeHTML(a.symbol)}</span></strong><small>${escapeHTML(a.market)} · ${escapeHTML(a.exchange)}</small></button><span class="chart-period">${tfLabel(c.timeframe)}</span><span class="chart-replay-badge" data-chart-replay="${index}" hidden>回放中</span>${state.workspace==='global'&&focusIndex===null&&state.layout>(state.customWorkspace?0:1)?`<button type="button" class="chart-more-btn chart-remove-btn" data-tv-remove-chart="${index}" title="移除此图表" aria-label="移除此图表">${icon('trash')}</button>`:''}<button type="button" class="chart-more-btn" data-chart-more="${index}" title="更多操作：添加警报 / 添加到自选表 / 笔记" aria-label="更多操作">···</button><div class="chart-quote"><strong>${formatPrice(a,a.price)}</strong><span class="${tone(a.change)}">${sign(a.change)}</span><span class="source-label">等待行情</span></div><div class="chart-ohlcv" data-chart-ohlcv="${index}"></div></header><div class="chart-head-right"><button class="icon-button" data-card-compare="${index}" aria-label="为${escapeHTML(a.name)}添加比较" title="添加比较">${icon('pluscircle')}</button><button class="icon-button" data-focus-chart="${index}" aria-label="聚焦${escapeHTML(a.name)}图表" title="聚焦图表">${icon('expand')}</button></div></div><div class="chart-tv-meta-row"><button class="card-data-detail" data-card-source="${index}">正在请求真实行情</button><span class="chart-ext-badge" data-chart-ext="${index}" hidden></span></div>${comparisons.length||state.workspace==='compare'?`<div class="comparison-legend"><span class="legend-chip" style="--legend-color:${a.color}"><i></i>${escapeHTML(a.symbol)}</span>${comparisons.map(x=>`<span class="legend-chip" style="--legend-color:${x.color}"><i></i>${escapeHTML(x.symbol)}<button data-remove-comparison="${x.id}" data-card="${index}" aria-label="移除 ${escapeHTML(x.name)} 比较">×</button></span>`).join('')}<span class="legend-note">叠加线按可见首点相对变化缩放</span></div>`:''}</div><div class="chart-bottom-actions"><button class="history-load-button" data-load-history="${index}">加载更早历史</button><button class="range-ai-button" data-range-ai="${index}">AI 区间分析</button></div><div class="chart-feed-message" data-feed-index="${index}">加载行情…</div></article>`;}
 const intervalFromVela=timeframeFromVela;
 async function loadProviderBars(asset,tf,range={},source='auto'){
   const result=await fetchBars(asset,intervalFromVela(tf),{source,limit:Math.min(1000,range.limit||1000),from:range.from?range.from/1000:undefined,to:range.to?range.to/1000:undefined});
@@ -747,6 +763,13 @@ function extSessionMeta(ext){
   if(ext.session==='post_market')return {kind:'post',shortLabel:'盘后',fullLabel:'☾ 盘后交易'};
   return {kind:'post',shortLabel:'延长时段',fullLabel:'延长交易时段（来源未区分盘前或盘后）'};
 }
+// Optional watchlist columns: extended-session (pre / post / overnight) change % and market cap.
+const WATCH_COLS_KEY='research.terminal.watchColumns.v1';
+let watchCols=(()=>{try{const v=JSON.parse(localStorage.getItem(WATCH_COLS_KEY)||'null');return {ext:v?.ext!==false,cap:v?.cap!==false};}catch{return {ext:true,cap:true};}})();
+function applyWatchCols(){document.body.classList.toggle('watch-ext-on',watchCols.ext);document.body.classList.toggle('watch-cap-on',watchCols.cap);}
+function formatMarketCap(v){if(!Number.isFinite(v)||v<=0)return '—';for(const [d,s] of [[1e12,'T'],[1e9,'B'],[1e6,'M']])if(v>=d){const x=v/d;return `${x.toFixed(x>=100?0:x>=10?1:2)}${s}`;}return String(Math.round(v));}
+function watchExtCell(a){const q=a?.extendedQuote,m=extSessionMeta(q);if(!m||!Number.isFinite(q.changePercent))return {text:'—',cls:'watch-col-ext',title:'当前没有盘前 / 盘后 / 隔夜报价'};const tag={pre_market:'前',post_market:'后',night:'夜'}[q.session]||'延';return {text:`${tag}${sign(q.changePercent)}`,cls:`watch-col-ext ${tone(q.changePercent)}`,title:`${m.shortLabel} ${formatPrice(a,q.price)} (${sign(q.changePercent)})`};}
+function watchExtraCells(a){const x=watchExtCell(a);return `<span class="${x.cls}" title="${escapeHTML(x.title)}">${escapeHTML(x.text)}</span><span class="watch-col-cap" title="市值">${escapeHTML(formatMarketCap(a.marketCap))}</span>`;}
 function watchDotInfo(a){
   const m=extSessionMeta(a?.extendedQuote);
   if(!m)return {cls:'watch-session-dot',hidden:true,title:''};
@@ -822,10 +845,26 @@ async function loadChartData(index,instance,c,force=false){
         applyLiveQuote(c.assetId,{provider:curA.quoteProvider||main.source?.id,price:curA.price,change:curA.quoteChange,changePercent:curA.change,time:curA.quoteTime},curA.quoteSource||'');
       }
       instance.update({bars:main.bars,sourceData:main,comparisons:c.comparisons.map(id=>comparisonSeries(id,c.timeframe))});
+    if(index===state.active)prefetchFavoriteTimeframes();
     }
     updateCardFeed(index,c);updateRangeControls();if($('#watchlist-rows .watch-row'))updateWatchlistQuotesInPlace();else{renderRibbon();renderWatchlist();}if(bottomTab==='sources')renderBottom();void refreshCapturedBadge();
     const failures=results.filter(r=>r.status==='rejected');$('.watchlist-foot>span:nth-child(2)').textContent=failures.length?'部分来源请求失败 · 查看数据来源':'真实报价 · 延迟依来源';
   }finally{instance.loadingData=false;chartBusyCount=Math.max(0,chartBusyCount-1);}
+}
+// After the active chart loads, quietly fetch its starred (favourite) timeframes once, one at a
+// time, so clicking them later is instant. Already-loaded timeframes are skipped.
+let prefetchTimer=null;
+function prefetchFavoriteTimeframes(){
+  clearTimeout(prefetchTimer);
+  prefetchTimer=setTimeout(async()=>{
+    const c=activeConfig();if(!c||!visibleIndices().length)return;
+    const source=c.source||'auto',supported=supportedTimeframes(c);
+    for(const tf of timeframePicker.favorites()){
+      if(tf===c.timeframe||!supported.includes(tf))continue;
+      const s=getSnapshot(c.assetId,tf,source);if(s?.error||(s?.bars?.length&&(s.bars.length>=Math.min(1000,s.limits?.maxBars||1000)||s.coverage?.requested>=1000)))continue;
+      try{await fetchBars(c.assetId,tf,{source,limit:1000});}catch{}
+    }
+  },1500);
 }
 async function refreshMarket(force=false){await Promise.allSettled(visibleIndices().map(index=>loadChartData(index,chartInstances[index],{...configs()[index],comparisons:[...configs()[index].comparisons]},force)));}
 function binanceSpotSymbol(a){const s=a?.sources?.find(x=>x.id==='binance')?.symbol;if(s)return s;if(a?.exchange==='BINANCE'&&/^[A-Z0-9]{4,30}$/.test(String(a.symbol||''))&&/(?:USDT|USDC|BTC)$/.test(String(a.symbol||'')))return String(a.symbol);return null;}
@@ -856,6 +895,8 @@ function updateWatchlistQuotesInPlace(dirs){
         }
       }
       if(cEl&&Number.isFinite(a.change)){cEl.textContent=(typeof tvWatchChange==='function'?tvWatchChange(a.change):sign(a.change));cEl.className=`watch-change ${tone(a.change)}`;}
+      const xEl=$('.watch-col-ext',row);if(xEl){const x=watchExtCell(a);if(xEl.textContent!==x.text)xEl.textContent=x.text;if(xEl.className!==x.cls)xEl.className=x.cls;xEl.title=x.title;}
+      const mEl=$('.watch-col-cap',row);if(mEl){const t=formatMarketCap(a.marketCap);if(mEl.textContent!==t)mEl.textContent=t;}
       const dEl=$('.watch-session-dot',row);if(dEl){const d=watchDotInfo(a);if(dEl.className!==d.cls)dEl.className=d.cls;if(dEl.hidden!==d.hidden)dEl.hidden=d.hidden;if(dEl.title!==d.title)dEl.title=d.title;}
     }
   }
@@ -980,16 +1021,23 @@ async function pollLiveCryptoQuotes(){
   }catch{}finally{liveQuoteBusy=false;}
 }
 async function refreshWatchlist(force=false){const gen=++watchRefreshGen;const list=orderedWatchItems(watchGroup==='all'?'all':watchGroup).slice(0,24);const now=Date.now();const due=list.filter(a=>{if(force)return true;if(binanceSpotSymbol(a)&&Number.isFinite(a.quoteTime)&&now-a.quoteTime*1000<15000)return false;const snap=getSnapshot(a.id,'1d');if(snap&&!snap.error&&now-(snap.receivedAt||0)<15000)return false;return true;});for(let i=0;i<due.length;i+=4){if(gen!==watchRefreshGen)return;while(chartBusyCount>0){await new Promise(r=>setTimeout(r,400));if(gen!==watchRefreshGen)return;}await Promise.allSettled(due.slice(i,i+4).map(a=>fetchBars(a.id,'1d',{limit:24})));if(gen!==watchRefreshGen)return;if($('#watchlist-rows .watch-row'))updateWatchlistQuotesInPlace();else{renderRibbon();renderWatchlist();}}}
-function renderCharts(){
+// renderCharts(index) rebuilds only that chart when the same charts stay on screen
+// (e.g. a timeframe change); with no argument every visible chart is rebuilt.
+function renderCharts(only){
   if(!state.nativeStates||typeof state.nativeStates!=='object'||Array.isArray(state.nativeStates))state.nativeStates={};
   // Each outgoing instance saves through the key captured when it was created;
   // the outer workspace/asset may already have changed before this rebuild.
   if(typeof barReplay!=='undefined')barReplay?.exit({silent:true,skipRestore:true});
+  const indices=visibleIndices(),count=indices.length;
+  const partial=Number.isInteger(only)&&indices.includes(only)&&chartInstances.filter(Boolean).length===count&&indices.every(i=>chartInstances[i]&&$(`[data-chart-index="${i}"]`));
+  if(partial){const old=chartInstances[only];old.flushState?.();old.destroy();delete chartInstances[only];$(`[data-chart-index="${only}"]`).outerHTML=cardMarkup(configs()[only],only);}
+  else{
   chartInstances.forEach(c=>{c.flushState?.();c.destroy();});chartInstances=[];
-  const indices=visibleIndices(),count=indices.length;if(!indices.includes(state.active))state.active=indices[0];
+  if(!indices.includes(state.active))state.active=indices[0]??0;
   $('#chart-grid').className=`chart-grid layout-${count}`;
-  $('#chart-grid').innerHTML=indices.map(index=>cardMarkup(configs()[index],index)).join('');
-  indices.forEach(index=>{
+  $('#chart-grid').innerHTML=count?indices.map(index=>cardMarkup(configs()[index],index)).join(''):`<div class="chart-empty"><p>此工作区还没有图表</p><button class="primary-button" data-add-chart="1">＋ 添加图表</button><small>也可以直接点击右侧自选列表中的品种</small></div>`;
+  }
+  (partial?[only]:indices).forEach(index=>{
     const c=configs()[index],key=drawingKey(index),workspaceName=state.workspace;
     const scope=drawingScope(c.assetId,c.timeframe,c.source||'auto');
     if(personalSync)state.drawings[key]=personalSync.drawings(scope);
@@ -1041,7 +1089,7 @@ function renderCharts(){
     $(`[data-chart-index="${index}"]`).addEventListener('pointerdown',()=>{selectChart(index);instance.historyGesture=true;},{capture:true});
     instance.container?.addEventListener('wheel',()=>{instance.historyGesture=true;},{capture:true,passive:true});
     const focusButton=$(`[data-focus-chart="${index}"]`);
-    focusButton.disabled=state.workspace==='compare'||(state.layout===1&&focusIndex===null);
+    focusButton.disabled=state.workspace==='compare'||(state.layout<=1&&focusIndex===null);
     focusButton.setAttribute('aria-label',focusIndex===index?'退出聚焦，恢复原布局':`聚焦${assetById(c.assetId).name}图表`);
     focusButton.title=focusIndex===index?'退出聚焦，恢复原布局':'聚焦图表';
     const surface=$(`#chart-surface-${index}`);
@@ -1058,9 +1106,28 @@ function renderCharts(){
 }
 function updateNativeToolbar(){chartInstances.forEach((chart,index)=>chart.setToolbarVisible?.(index===state.active&&(document.body.classList.contains('tv-mobile')?mobileDrawOpen:(!workspaceLayout||workspaceLayout.getState().layouts[state.workspace].panels.drawingToolbar))));}
 function selectChart(index){if(index===state.active)return;chartInstances[state.active]?.cancelDrawing?.();state.active=index;$$('[data-chart-index]').forEach(el=>{const i=Number(el.dataset.chartIndex);el.classList.toggle('selected',i===index);el.setAttribute('aria-label',`${assetById(configs()[i].assetId).name}图表${i===index?'，活动图':''}`);});chartInstances.forEach((c,i)=>c.update({tool:i===index?tool:'cursor'}));updateControls(true);updateNativeToolbar();dirty();}
-function selectAsset(id){const c=activeConfig(),asset=assetById(id);if(c.source!=='auto'&&!asset.sources?.some(s=>s.id===c.source))c.source='auto';c.assetId=id;c.comparisons=c.comparisons.filter(x=>x!==id);dirty();renderCharts();closeDialog('symbol-dialog');if(document.body.classList.contains('tv-mobile'))setMobileTab('chart');}
+function selectAsset(id){if(state.workspace==='global'&&state.layout===0){state.layout=1;state.active=0;}const c=activeConfig(),asset=assetById(id);if(c.source!=='auto'&&!asset.sources?.some(s=>s.id===c.source))c.source='auto';c.assetId=id;c.comparisons=c.comparisons.filter(x=>x!==id);dirty();renderCharts();closeDialog('symbol-dialog');if(document.body.classList.contains('tv-mobile'))setMobileTab('chart');}
 function switchWorkspace(name){focusIndex=null;state.workspace=name;state.active=0;setTool('cursor');renderCharts();dirty();}
-function toggleFocus(index){if(state.workspace!=='global'||(focusIndex===null&&state.layout===1))return;focusIndex=focusIndex===null?index:null;state.active=index;renderCharts();}
+// Remove a chart from the global grid: its slot moves to the end (hidden, not deleted) and the
+// layout shrinks by one. Viewport state is re-keyed so the charts that shift keep their view.
+function removeChart(index){
+  if(state.workspace!=='global'||focusIndex!==null||state.layout<(state.customWorkspace?1:2)||!state.global[index])return;
+  chartInstances.forEach(c=>c.flushState?.());
+  const last=state.global.length-1,from=i=>i<index?i:i<last?i+1:index;
+  const oldKeys=state.global.map((_,i)=>drawingKey(i)),natives={...state.nativeStates},docs={...state.drawings};
+  const name=assetById(state.global[index].assetId).name;
+  state.global.push(...state.global.splice(index,1));
+  state.global.forEach((_,i)=>{const key=drawingKey(i),old=oldKeys[from(i)];if(natives[old])state.nativeStates[key]=natives[old];if(docs[old])state.drawings[key]=docs[old];});
+  state.layout-=1;state.active=Math.max(0,Math.min(index,state.layout-1));
+  dirty();renderCharts();toast(`已移除 ${name} 图表 · 可在布局菜单中“添加图表”`);
+}
+// Show one more chart slot and open the symbol picker for it.
+function addChart(){
+  if(state.workspace==='compare')switchWorkspace('global');
+  if(state.layout>=4)return;
+  focusIndex=null;state.layout+=1;state.active=state.layout-1;dirty();renderCharts();openSymbols();
+}
+function toggleFocus(index){if(state.workspace!=='global'||(focusIndex===null&&state.layout<=1))return;focusIndex=focusIndex===null?index:null;state.active=index;renderCharts();}
 function setTool(name){tool=name;$$('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===tool));chartInstances.forEach((c,i)=>c.update({tool:i===state.active?tool:'cursor'}));$('#tool-hint').textContent=({cursor:'滚轮缩放 · 点击图表切换活动图',trend:'依次点击两个点绘制趋势线 · Esc 取消',horizontal:'点击价格位置绘制水平线 · Esc 取消',rect:'依次点击两个对角点绘制区域 · Esc 取消',measure:'依次点击起点与终点，测量涨跌幅'}[tool]||TOOL_CATALOG.find(t=>t.type===tool)?.labelZh||tool);}
 function showDialog(id){$( `#${id}`).showModal();}
 function closeDialog(id){$(`#${id}`).close();}
@@ -1096,7 +1163,7 @@ function openComparison(){
 }
 function updateComparisonCount(){const count=$$('#compare-options input:checked').length;$('#comparison-count').textContent=`已选 ${count} 个比较品种`;}
 function openAllTools(){
-  const available=chartInstances[state.active].getToolCatalog();
+  const available=chartInstances[state.active]?.getToolCatalog()||[];
   openUtility(`绘图工具 · ${available.length}`, '', '<input id="tool-search" class="tool-search" placeholder="搜索名称，例如斐波那契、ABC、圆弧" aria-label="搜索绘图工具"/><div class="tool-catalog" id="tool-catalog"></div>');
   const render=()=>{const q=$('#tool-search').value.trim().toLowerCase(),groups=new Map();for(const item of available){const meta=TOOL_CATALOG.find(t=>t.type===item.type)||{}, label=meta.labelZh||item.label, group=meta.groupZh||item.group;if(!`${item.type} ${label} ${item.label}`.toLowerCase().includes(q))continue;if(!groups.has(group))groups.set(group,[]);groups.get(group).push({...item,labelZh:label});}$('#tool-catalog').innerHTML=[...groups].map(([group,items])=>`<h3>${escapeHTML(group)}</h3><div class="tool-catalog-grid">${items.map(t=>`<button data-pick-tool="${escapeHTML(t.type)}"><span>${escapeHTML(t.labelZh)}</span><small>${escapeHTML(TOOL_CATALOG.find(x=>x.type===t.type)?.label||t.type)}</small></button>`).join('')}</div>`).join('')||'<p>无匹配工具</p>';};
   $('#tool-search').addEventListener('input',render);render();$('#tool-search').focus();
@@ -1186,7 +1253,7 @@ function openChartMoreMenu(index,anchorEl){
   const curGroup=assetGroup(a),groups=orderedWatchTabKeys().filter(g=>g!=='all');
   const activeAlerts=alertRecords.filter(r=>r.status==='active').length;
   menu.dataset.chartIndex=String(index);
-  menu.innerHTML=`<button type="button" class="tv-menu-item" data-tv-add-alert="${index}"><span class="tv-menu-label">${icon('bell')}<span>以 ${escapeHTML(priceStr)} 在 ${escapeHTML(code)} 上添加警报…</span></span><kbd class="tv-menu-kbd">⌥A</kbd></button><button type="button" class="tv-menu-item" data-card-compare="${index}"><span class="tv-menu-label">${icon('pluscircle')}<span>在 ${escapeHTML(code)} 上叠加比较…</span></span></button><div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-copy-price="${escapeHTML(rawPrice)}"><span class="tv-menu-label"><span>复制价格 ${escapeHTML(priceStr)}</span></span></button><button type="button" class="tv-menu-item" data-tv-manage-alerts="1"><span class="tv-menu-label"><span>管理全部警报 (${activeAlerts})</span></span></button><div class="tv-menu-sep"></div><div class="tv-submenu-wrap"><button type="button" class="tv-menu-item" data-tv-sub-toggle="1"><span class="tv-menu-label">${icon('plus')}<span>添加 ${escapeHTML(code)} 到自选表</span></span><span class="tv-menu-kbd">▸</span></button><div class="tv-submenu">${groups.map(g=>`<button type="button" class="${'tv-menu-item '}${g===curGroup?'active':''}" data-tv-move-group="${escapeHTML(g)}" data-tv-asset-id="${escapeHTML(a.id)}"><span>${escapeHTML(g)}</span>${g===curGroup?'<span>✓</span>':''}</button>`).join('')}<div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-new-group="${escapeHTML(a.id)}"><span>＋ 新建分组并加入…</span></button></div></div><button type="button" class="tv-menu-item" data-tv-add-note="1"><span class="tv-menu-label">${icon('book')}<span>为 ${escapeHTML(code)} 添加文本笔记</span></span><kbd class="tv-menu-kbd">⌥N</kbd></button><div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-open-settings="1"><span class="tv-menu-label">${icon('settings')}<span>设置…</span></span></button>`;
+  menu.innerHTML=`<button type="button" class="tv-menu-item" data-tv-add-alert="${index}"><span class="tv-menu-label">${icon('bell')}<span>以 ${escapeHTML(priceStr)} 在 ${escapeHTML(code)} 上添加警报…</span></span><kbd class="tv-menu-kbd">⌥A</kbd></button><button type="button" class="tv-menu-item" data-card-compare="${index}"><span class="tv-menu-label">${icon('pluscircle')}<span>在 ${escapeHTML(code)} 上叠加比较…</span></span></button><div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-copy-price="${escapeHTML(rawPrice)}"><span class="tv-menu-label"><span>复制价格 ${escapeHTML(priceStr)}</span></span></button><button type="button" class="tv-menu-item" data-tv-manage-alerts="1"><span class="tv-menu-label"><span>管理全部警报 (${activeAlerts})</span></span></button><div class="tv-menu-sep"></div><div class="tv-submenu-wrap"><button type="button" class="tv-menu-item" data-tv-sub-toggle="1"><span class="tv-menu-label">${icon('plus')}<span>添加 ${escapeHTML(code)} 到自选表</span></span><span class="tv-menu-kbd">▸</span></button><div class="tv-submenu">${groups.map(g=>`<button type="button" class="${'tv-menu-item '}${g===curGroup?'active':''}" data-tv-move-group="${escapeHTML(g)}" data-tv-asset-id="${escapeHTML(a.id)}"><span>${escapeHTML(g)}</span>${g===curGroup?'<span>✓</span>':''}</button>`).join('')}<div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-new-group="${escapeHTML(a.id)}"><span>＋ 新建分组并加入…</span></button></div></div><button type="button" class="tv-menu-item" data-tv-add-note="1"><span class="tv-menu-label">${icon('book')}<span>为 ${escapeHTML(code)} 添加文本笔记</span></span><kbd class="tv-menu-kbd">⌥N</kbd></button>${state.workspace==='global'&&focusIndex===null&&state.layout>(state.customWorkspace?0:1)?`<div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-remove-chart="${index}"><span class="tv-menu-label">${icon('trash')}<span>移除此图表</span></span></button>`:''}<div class="tv-menu-sep"></div><button type="button" class="tv-menu-item" data-tv-open-settings="1"><span class="tv-menu-label">${icon('settings')}<span>设置…</span></span></button>`;
   menu.hidden=false;
   const rect=anchorEl?.getBoundingClientRect?.();
   const mw=menu.offsetWidth||260,mh=menu.offsetHeight||320;
@@ -1421,7 +1488,31 @@ async function saveAIResearch(result){
   await saveSharedNote({...result,body:[result.body,...(result.events||[]).map(e=>`${e.title}\n${e.sources.map(s=>`${s.publisher} · ${s.title}\n${s.url}`).join('\n')}`)].join('\n\n'),title:result.question.slice(0,80),symbols:result.sources.map(s=>s.symbol||s.label).join(' / '),time:new Date(result.generatedAt).toLocaleString('zh-CN',{timeZone:'Asia/Taipei'}),kind:'ai-generated'});
   const ok=await persist(true);showBottom('notes');if(!ok)throw new Error('笔记已在内存中，但本地保存失败');toast('AI 研究已保存');
 }
-function openNewWorkspace(){openUtility('切换工作区','',`<div class="settings-list"><button class="symbol-result" data-new-template="global">${icon('grid')}<span><b>全球市场</b><small>四图并列 · 独立品种与周期</small></span></button><button class="symbol-result" data-new-template="compare">${icon('layers')}<span><b>跨资产比较</b><small>主图蜡烛 · 多标的折线叠加</small></span></button></div>`);}
+function openNewWorkspace(){openUtility('切换工作区','',`<div class="settings-list"><button class="symbol-result" data-new-template="global">${icon('grid')}<span><b>全球市场</b><small>四图并列 · 独立品种与周期</small></span></button><button class="symbol-result" data-new-template="compare">${icon('layers')}<span><b>跨资产比较</b><small>主图蜡烛 · 多标的折线叠加</small></span></button>${(state.customWorkspaces||[]).map(w=>`<div style="display:flex;gap:6px;align-items:center"><button class="symbol-result" style="flex:1" data-custom-workspace="${escapeHTML(w.id)}">${icon('grid')}<span><b>${escapeHTML(w.name)}</b><small>自定义工作区 · ${w.layout} 图</small></span></button><button class="secondary-button" data-delete-custom-workspace="${escapeHTML(w.id)}" aria-label="删除工作区 ${escapeHTML(w.name)}" title="删除此工作区">${icon('trash')}</button></div>`).join('')}</div><form class="settings-form" id="new-workspace-form"><label>新建自定义工作区<div style="display:flex;gap:8px"><input id="new-workspace-name" maxlength="24" placeholder="例如：美股科技" required /><button class="primary-button" type="submit">创建</button></div></label><small>新工作区为空白，可用“添加图表”或点击自选列表中的品种加入图表，与全球市场互不影响。</small></form>`);
+  $('#new-workspace-form').onsubmit=e=>{e.preventDefault();const name=$('#new-workspace-name').value.trim();if(!name)return;createCustomWorkspace(name);closeDialog('utility-dialog');};}
+// Custom workspaces: named copies of the 全球市场 chart grid (charts + layout). state.global always
+// holds the open set; the others are kept in state.customWorkspaces / state.builtinGlobal.
+function stashGlobalSet(){chartInstances.forEach(c=>c.flushState?.());const snap={global:structuredClone(state.global),layout:state.layout,active:state.active};const w=(state.customWorkspaces||[]).find(x=>x.id===state.customWorkspace);if(w)Object.assign(w,snap);else state.builtinGlobal=snap;}
+function openCustomWorkspace(id){
+  id=id||null;const target=id?(state.customWorkspaces||[]).find(x=>x.id===id):state.builtinGlobal;
+  if((state.customWorkspace||null)!==id){
+    if(id&&!target)return;
+    stashGlobalSet();state.customWorkspace=id;
+    if(target){for(const c of target.global)for(const asset of [c.assetId,...(c.comparisons||[])])ensureAsset(asset);state.global=structuredClone(target.global);state.layout=target.layout;}
+  }
+  switchWorkspace('global');
+}
+function createCustomWorkspace(name){
+  stashGlobalSet();state.customWorkspaces ||= [];
+  const w={id:`ws_${Date.now().toString(36)}`,name,global:defaults().global,layout:0,active:0};
+  state.customWorkspaces.push(w);state.customWorkspace=w.id;state.global=structuredClone(w.global);state.layout=0;switchWorkspace('global');toast(`已创建工作区「${name}」`);
+}
+function deleteCustomWorkspace(id){
+  const w=(state.customWorkspaces||[]).find(x=>x.id===id);if(!w||!confirm(`删除工作区「${w.name}」？绘图和笔记会保留。`))return;
+  state.customWorkspaces=state.customWorkspaces.filter(x=>x.id!==id);
+  if(state.customWorkspace===id){state.customWorkspace=null;const b=state.builtinGlobal;if(b){state.global=structuredClone(b.global);state.layout=b.layout;}switchWorkspace('global');}else dirty();
+  toast(`已删除工作区「${w.name}」`);
+}
 
 document.addEventListener('click',e=>{
   if(Date.now()<suppressWatchClickUntil&&e.target.closest('.watch-row,[data-watch-group]')){e.preventDefault();e.stopPropagation();return;}
@@ -1434,6 +1525,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.watchHeaderPicker){openWatchHeaderMenu(b);return;}
   if(b.dataset.selectWatchTab){watchGroup=b.dataset.selectWatchTab;try{localStorage.setItem(WATCH_GROUP_KEY,watchGroup);}catch{}closeWatchGroupMenu();renderWatchlist();void refreshWatchlist();return;}
   if(b.dataset.deleteWatchTab){closeWatchGroupMenu();deleteWatchGroup(b.dataset.deleteWatchTab);return;}
+  if(b.dataset.deletePredefinedWatch){closeWatchGroupMenu();deletePredefinedWatchGroups();return;}
+  if(b.dataset.toggleWatchCol){const k=b.dataset.toggleWatchCol;watchCols[k]=!watchCols[k];try{localStorage.setItem(WATCH_COLS_KEY,JSON.stringify(watchCols));}catch{}applyWatchCols();closeWatchGroupMenu();return;}
   if(b.dataset.renameWatchTab){const grp=b.dataset.renameWatchTab;closeWatchGroupMenu();openWatchGroupManager();if(grp)document.querySelector(`#watch-group-mgr-list [data-rename-group="${CSS.escape(grp)}"]`)?.click();return;}
   if(b.dataset.manageWatchGroups){closeWatchGroupMenu();openWatchGroupManager();return;}
   if(b.dataset.moveAsset){openWatchGroupMenu(b.dataset.moveAsset,b);return;}
@@ -1451,10 +1544,14 @@ document.addEventListener('click',e=>{
   if(b.dataset.tvNewGroup){const aid=b.dataset.tvNewGroup;closeChartMoreMenu();if(typeof openWatchGroupManager==='function')openWatchGroupManager(aid);return;}
   if(b.dataset.tvAddNote){closeChartMoreMenu();editNote();return;}
   if(b.dataset.tvOpenSettings){closeChartMoreMenu();openSettings('appearance');return;}
+  if(b.dataset.tvRemoveChart!=null){closeChartMoreMenu();removeChart(Number(b.dataset.tvRemoveChart));return;}
+  if(b.dataset.addChart){$('#layout-menu').hidden=true;$('#layout-button').setAttribute('aria-expanded','false');addChart();return;}
 
   if(b.dataset.close)closeDialog(b.dataset.close);
   if(b.dataset.selectAsset)selectAsset(b.dataset.selectAsset);
-  if(b.dataset.workspace)switchWorkspace(b.dataset.workspace);
+  if(b.dataset.workspace)b.dataset.workspace==='global'?openCustomWorkspace(null):switchWorkspace(b.dataset.workspace);
+  if(b.dataset.customWorkspace){openCustomWorkspace(b.dataset.customWorkspace);if($('#utility-dialog').open)closeDialog('utility-dialog');}
+  if(b.dataset.deleteCustomWorkspace){deleteCustomWorkspace(b.dataset.deleteCustomWorkspace);openNewWorkspace();}
   if(b.dataset.tool)setTool(b.dataset.tool);
   if(b.dataset.pickTool){closeDialog('utility-dialog');setTool(b.dataset.pickTool);}
   if(b.dataset.layout){if(state.workspace==='compare')switchWorkspace('global');focusIndex=null;state.layout=Number(b.dataset.layout);state.active=0;$('#layout-menu').hidden=true;$('#layout-button').setAttribute('aria-expanded','false');dirty();renderCharts();}
@@ -1470,7 +1567,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.prompt!=null)runResearch(prompts[Number(b.dataset.prompt)].prompt);
   if(b.dataset.note!=null)openNote(Number(b.dataset.note));
   if(b.dataset.nav){if(b.dataset.nav==='terminal'){switchWorkspace('global');}if(b.dataset.nav==='markets')openSymbols();if(b.dataset.nav==='research')showBottom('notes');if(b.dataset.nav==='alerts')void openAlerts();}
-  if(b.dataset.newTemplate){switchWorkspace(b.dataset.newTemplate);closeDialog('utility-dialog');}
+  if(b.dataset.newTemplate){b.dataset.newTemplate==='global'?openCustomWorkspace(null):switchWorkspace(b.dataset.newTemplate);closeDialog('utility-dialog');}
   if(b.dataset.range){const option=rangeOption(b.dataset.range);if(!option.disabled){chartInstances[state.active]?.setVisibleBars?.(option.count);$$('[data-range]').forEach(x=>x.classList.toggle('active',x===b));}}
 
   const handlers={
@@ -1478,7 +1575,7 @@ document.addEventListener('click',e=>{
     'refresh-market':()=>void refreshMarket(true),'tv-account':()=>void openTradingViewAccount(),'save-workspace':()=>persist(),'settings':openSettings,'new-workspace':openNewWorkspace,'add-workspace-tab':openNewWorkspace,
     'toggle-right':()=>{workspaceLayout?.togglePanel('ai');},
     'layout-button':()=>{$('#layout-menu').hidden=!$('#layout-menu').hidden;b.setAttribute('aria-expanded',String(!$('#layout-menu').hidden));},
-    'indicator-toggle':()=>{const c=activeConfig();c.showMA=!c.showMA;chartInstances[state.active].update({showMA:c.showMA});updateControls();dirty();},
+    'indicator-toggle':()=>{const c=activeConfig();c.showMA=!c.showMA;chartInstances[state.active]?.update({showMA:c.showMA});updateControls();dirty();},
     'sync-toggle':()=>{state.sync=!state.sync;chartInstances.forEach(c=>c.setCrosshair(null));updateControls();dirty();},
     'magnet-toggle':()=>{magnet=!magnet;b.classList.toggle('active',magnet);b.setAttribute('aria-pressed',String(magnet));chartInstances.forEach(c=>c.update({magnet}));toast(magnet?'磁吸已开启：绘图吸附到开、高、低、收价格':'磁吸已关闭');},
     'undo-drawing':()=>chartInstances[state.active]?.undo(),'clear-drawing':()=>{chartInstances[state.active]?.clearDrawings();toast('已清空当前图绘图，可使用撤销恢复');},

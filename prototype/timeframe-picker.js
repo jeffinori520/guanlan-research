@@ -111,7 +111,7 @@ export function mountTimeframePicker(trigger,{onSelect}){
   window.addEventListener('scroll',e=>{if(!menu.hidden&&!menu.contains(e.target))position();},true);
   renderStars();
   renderFavBar();
-  return {close,update(value,supported){
+  return {close,favorites:()=>[...favs],update(value,supported){
     current=value;supportedList=Array.isArray(supported)?supported:[...ALL_IDS];
     const lblEl=trigger.querySelector('[data-timeframe-label]');
     if(lblEl)lblEl.textContent=timeframeLabel(value);

@@ -90,7 +90,7 @@ export async function fetchBars(asset,timeframe='1h',{source=preferredSource,lim
       const item=ASSETS.find(a=>a.id===asset),quote=result.quote;
       if(item&&quote&&Number.isFinite(quote.price)&&Number.isFinite(quote.time)&&quote.time>0&&sequence>=(quoteRequests.get(asset)||0)&&(!Number.isFinite(item.quoteTime)||quote.time>=item.quoteTime)){
         quoteRequests.set(asset,sequence);
-        Object.assign(item,{price:quote.price,change:quote.changePercent,quoteChange:quote.change,quoteTime:quote.time,extendedQuote:quote.extended??null,quoteProvider:quote.provider||result.source?.id,quoteSource:result.source?.name,quoteDelay:result.delay?.label});
+        Object.assign(item,{price:quote.price,change:quote.changePercent,quoteChange:quote.change,quoteTime:quote.time,extendedQuote:quote.extended??null,marketCap:quote.marketCap??item.marketCap??null,quoteProvider:quote.provider||result.source?.id,quoteSource:result.source?.name,quoteDelay:result.delay?.label});
       }
       return snapshot;
     }catch(error){
@@ -182,6 +182,6 @@ export function applyLiveQuote(assetId,quote,sourceLabel=''){
  }
  if(quote.time<(item.quoteTime||0))return {...unchanged,barChanged:displayBarOutOfSync};
  const nextExt=quote.extended===undefined?(item.extendedQuote??null):quote.extended,extChanged=JSON.stringify(item.extendedQuote??null)!==JSON.stringify(nextExt);
- Object.assign(item,{price:quote.price,change:quote.changePercent,quoteChange:quote.change,quoteTime:quote.time,extendedQuote:nextExt,quoteProvider:provider,quoteSource:sourceLabel,quoteDelay:quote.delay?.label||`${sourceLabel} 报价推送 · 延迟未确认`});
+ Object.assign(item,{price:quote.price,change:quote.changePercent,quoteChange:quote.change,quoteTime:quote.time,extendedQuote:nextExt,marketCap:quote.marketCap??item.marketCap??null,quoteProvider:provider,quoteSource:sourceLabel,quoteDelay:quote.delay?.label||`${sourceLabel} 报价推送 · 延迟未确认`});
  return {changed:prevPrice!==quote.price||extChanged,barChanged:displayBarOutOfSync,dir:Number.isFinite(prevPrice)?Math.sign(quote.price-prevPrice):0};
 }
