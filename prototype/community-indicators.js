@@ -142,6 +142,11 @@ const int = (key, title, defval, min = 1, max = 5000, extra = {}) => ({ key, tit
 const float = (key, title, defval, min = 0, max = 1e6, step = 0.1, extra = {}) => ({ key, title, type: 'float', defval, min, max, step, ...extra });
 const bool = (key, title, defval, extra = {}) => ({ key, title, type: 'bool', defval, ...extra });
 const choice = (key, title, defval, options, extra = {}) => ({ key, title, type: 'string', defval, options, ...extra });
+/** Colour constants of Pine v1–v4 scripts as TradingView still renders them (read from each study's
+ *  default styles/palettes on TradingView). Today's Pine palette (PINE_COLOR) only applies to scripts
+ *  saved after 2023, so the older community scripts must keep these literal values to look the same. */
+const OLD = Object.freeze({ red: '#FF0000', orange: '#FF7F00', aqua: '#00FFFF', blue: '#0000FF', lime: '#00FF00',
+  green: '#008000', maroon: '#800000', black: '#000000', gray: '#808080' });
 const SOURCE_OPTIONS = ['close', 'open', 'high', 'low', 'hl2', 'hlc3', 'ohlc4', 'hlcc4'];
 const source = (key = 'src', title = 'Source', defval = 'close') => choice(key, title, defval, SOURCE_OPTIONS);
 
@@ -210,10 +215,10 @@ const ema4 = {
   inputs: [],
   compute(bars) {
     const out = new PineOutput(this.type, bars), c = closes(bars);
-    out.plot('EMA 20', ema(c, 20), { color: C.red });
-    out.plot('EMA 50', ema(c, 50), { color: C.orange });
-    out.plot('EMA 100', ema(c, 100), { color: C.aqua });
-    out.plot('EMA 200', ema(c, 200), { color: C.blue });
+    out.plot('EMA 20', ema(c, 20), { color: OLD.red });
+    out.plot('EMA 50', ema(c, 50), { color: OLD.orange });
+    out.plot('EMA 100', ema(c, 100), { color: OLD.aqua });
+    out.plot('EMA 200', ema(c, 200), { color: OLD.blue });
     return out.build();
   },
 };
@@ -241,8 +246,8 @@ const gmmaFill = {
     const colorS = [], colorL = [];
     for (let i = 0; i < n; i++) {
       const tc = p.trend_color;
-      colorS[i] = tc && ordered(s, i, 1) ? '#32cd32' : tc && ordered(s, i, -1) ? C.red : tc ? C.gray : '#32cd32';
-      colorL[i] = tc && ordered(l, i, 1) ? '#32cd32' : tc && ordered(l, i, -1) ? C.red : tc ? C.gray : C.red;
+      colorS[i] = tc && ordered(s, i, 1) ? '#32cd32' : tc && ordered(s, i, -1) ? OLD.red : tc ? OLD.gray : '#32cd32';
+      colorL[i] = tc && ordered(l, i, 1) ? '#32cd32' : tc && ordered(l, i, -1) ? OLD.red : tc ? OLD.gray : OLD.red;
     }
     const lIds = l.map((v, k) => out.plot(`long ${k + 1}`, v, { colors: colorL, width: k === 0 || k === 5 ? 2 : 1 }));
     const sIds = s.map((v, k) => out.plot(`short ${k + 1}`, v, { colors: colorS, width: k === 0 || k === 5 ? 2 : 1 }));
@@ -257,10 +262,10 @@ const gmmaFill = {
       const cnt = [0, 1, 2, 3, 4].reduce((a, k) => a + crossFlag(s[k], i), 0);
       gc[i] = cnt === 5 && crossover(s6flag, zero, i);
       dc[i] = cnt === -5 && crossunder(s6flag, zero, i);
-      if (p.disp_gcdc === 'label' && gc[i]) out.label(i, NA, 'GC', { style: 'label_down', color: C.green, yloc: 'abovebar' });
-      if (p.disp_gcdc === 'label' && dc[i]) out.label(i, NA, 'DC', { style: 'label_up', color: C.maroon, yloc: 'belowbar' });
+      if (p.disp_gcdc === 'label' && gc[i]) out.label(i, NA, 'GC', { style: 'label_down', color: OLD.green, yloc: 'abovebar' });
+      if (p.disp_gcdc === 'label' && dc[i]) out.label(i, NA, 'DC', { style: 'label_up', color: OLD.maroon, yloc: 'belowbar' });
     }
-    if (p.disp_gcdc === 'circles') out.plot('GC/DC circles', s[5], { kind: 'circles', width: 4, colors: gc.map((g, i) => (g ? C.lime : dc[i] ? C.red : null)) });
+    if (p.disp_gcdc === 'circles') out.plot('GC/DC circles', s[5], { kind: 'circles', width: 4, colors: gc.map((g, i) => (g ? OLD.lime : dc[i] ? OLD.red : null)) });
     return out.build();
   },
 };
@@ -271,28 +276,31 @@ const gmmaFill = {
 const obvEverget = {
   type: 'tv-obv-everget',
   title: 'On Balance Volume', shortTitle: 'OBV', overlay: false,
-  credit: 'Alex Orekhov (everget), MIT licence',
+  credit: 'Alex Orekhov (everget), MIT licence — the Pine v4 version (inputs and colours as on TradingView charts)',
   inputs: [
-    bool('showSignal', 'Show Signal Line', true),
+    bool('showSignal', 'Show Signal ?', true),
     choice('signalType', 'Signal Smoothing Type', 'SMA', ['EMA', 'SMA']),
     int('signalLength', 'Signal Smoothing Length', 21),
-    bool('highlightCrossovers', 'Highlight Crossovers', false),
-    bool('applyFilling', 'Apply OBV/Signal Ribbon Filling', true),
+    bool('highlightCrossovers', 'Highlight Crossovers ?', false),
+    bool('applyFilling', 'Apply Ribbon Filling ?', true),
+    source(),
   ],
   compute(bars, raw) {
     const p = readInputs(this, raw), out = new PineOutput(this.type, bars), n = bars.length;
-    const o = obv(bars);
+    // cum(change(src) > 0 ? volume : change(src) < 0 ? -volume : 0)
+    const src = sourceSeries(bars, p.src);
+    const o = p.src === 'close' ? obv(bars) : (() => { let sum = 0; return bars.map((b, i) => { if (i > 0) { const t = Math.sign(src[i] - src[i - 1]) * b.volume; if (!isNa(t)) sum += t; } return sum; }); })();
     const signal = p.signalType === 'EMA' ? ema(o, p.signalLength) : sma(o, p.signalLength);
-    const bull = '#0ebb23', bear = C.red;
+    const bull = '#0ebb23', bear = OLD.red;
     const trend = o.map((v, i) => (v > signal[i] ? bull : bear));
     const obvId = out.plot('OBV', o, { colors: p.applyFilling ? trend : null, color: p.applyFilling ? undefined : '#0094ff', width: 2 });
     const sigId = out.plot('Signal', p.showSignal ? signal : constant(n, NA), { colors: p.applyFilling ? trend : null, color: p.applyFilling ? undefined : '#ff6a00' });
-    if (p.applyFilling) out.fill(obvId, sigId, { colors: o.map((v, i) => withTransp(v > signal[i] ? bull : bear, 85)) });
+    if (p.applyFilling) out.fill(obvId, sigId, { colors: o.map((v, i) => withTransp(v > signal[i] ? bull : bear, 70)) });
     if (p.highlightCrossovers) {
       const up = o.map((v, i) => (crossover(o, signal, i) ? v : NA));
       const dn = o.map((v, i) => (crossunder(o, signal, i) ? v : NA));
-      out.plot('Crossover Mark', up, { kind: 'circles', width: 3, color: C.green });
-      out.plot('Crossunder Mark', dn, { kind: 'circles', width: 3, color: C.red });
+      out.plot('Crossover Mark', up, { kind: 'circles', width: 3, color: OLD.green });
+      out.plot('Crossunder Mark', dn, { kind: 'circles', width: 3, color: OLD.red });
     }
     return out.build();
   },
@@ -330,8 +338,8 @@ const sqzmom = {
       const sqzOff = lowerBB < lowerKC && upperBB > upperKC;
       const noSqz = !sqzOn && !sqzOff;
       const prev = nz(at(val, i, 1));
-      bcolor[i] = val[i] > 0 ? (val[i] > prev ? C.lime : C.green) : (val[i] < prev ? C.red : C.maroon);
-      scolor[i] = noSqz ? C.blue : sqzOn ? C.black : C.gray;
+      bcolor[i] = val[i] > 0 ? (val[i] > prev ? OLD.lime : OLD.green) : (val[i] < prev ? OLD.red : OLD.maroon);
+      scolor[i] = noSqz ? OLD.blue : sqzOn ? OLD.black : OLD.gray;
     }
     out.plot('Momentum', val, { kind: 'histogram', colors: bcolor, width: 4 });
     out.plot('Squeeze', constant(n, 0), { kind: 'cross', colors: scolor, width: 2 });
@@ -368,20 +376,24 @@ function bankerStates(fft, bbl, entryZone, declineRatio, i) {
     isBlue: fft[i] < bbl[i] && fft[i] > pullbackRef,
   };
 }
+/** color.red as the V1 scripts render on TradingView: they were compiled with the pre-2023 palette
+ *  (the study's default palettes read rgba(255,82,82,…)), not today's #F23645. */
+const TV_RED_V1 = '#FF5252';
 /** The five plotcandle layers, in script order (later ones paint on top). */
-function bankerCandles(out, bars, fft, bbl, st) {
+function bankerCandles(out, bars, fft, bbl, st, red = C.red) {
   const body = fft.map((f, i) => ({ open: f, high: bbl[i], low: f, close: bbl[i] }));
   out.plotcandle('Banker Entry', bars.map(() => ({ open: 0, high: 50, low: 0, close: 50 })), st.map((s) => (s.isYellow ? C.yellow : null)));
   out.plotcandle('Banker Increase', body, st.map((s) => (s.isGreen ? C.green : null)));
   out.plotcandle('Banker Decrease', body, st.map((s) => (s.isWhite ? C.white : null)));
-  out.plotcandle('Banker Exit', body, st.map((s) => (s.isRed ? C.red : null)));
+  out.plotcandle('Banker Exit', body, st.map((s) => (s.isRed ? red : null)));
   out.plotcandle('Banker Rebound', body, st.map((s) => (s.isBlue ? C.blue : null)));
 }
-function bankerLevels(out, ob, os, weak, strong) {
-  out.hline('Overbought', ob, { color: C.red, lineStyle: 'dotted' });
+function bankerLevels(out, ob, os, weak, strong, { red = C.red, fills = true } = {}) {
+  out.hline('Overbought', ob, { color: red, lineStyle: 'dotted' });
   out.hline('Oversold', os, { color: C.yellow, lineStyle: 'dotted' });
   out.hline('Weak', weak, { color: C.lime, lineStyle: 'dotted' });
   out.hline('Strong', strong, { color: C.fuchsia, lineStyle: 'dotted' });
+  if (!fills) return;
   out.fill(out.anchor('Oversold band', os), out.anchor('Weak band', weak), { color: withTransp(C.yellow, 70) });
   out.fill(out.anchor('Overbought band', ob), out.anchor('Strong band', strong), { color: withTransp(C.fuchsia, 70) });
 }
@@ -390,13 +402,15 @@ const bankerFundFlowV1 = {
   type: 'tv-blackcat-l3-banker-fund-flow',
   title: '[blackcat] L3 Banker Fund Flow Trend Oscillator', overlay: false,
   credit: '© blackcat1402, MPL-2.0 — https://www.tradingview.com/script/791WkWcm-blackcat-L3-Banker-Fund-Flow-Trend-Oscillator/ (V1)',
-  // V1 hard-codes every value, so it has no settings.
-  inputs: [],
-  compute(bars) {
+  // V1 hard-codes every value. The one setting mirrors TradingView's Style tab: the two band fills
+  // (yellow 20–10, fuchsia 80–90) are hidden by default, as on the user's TradingView chart.
+  inputs: [bool('showFills', 'Band fills', false)],
+  compute(bars, raw) {
+    const p = readInputs(this, raw);
     const out = new PineOutput(this.type, bars);
     const { trend, bbl } = bankerCore(bars, BANKER_V1);
-    bankerCandles(out, bars, trend, bbl, bars.map((_, i) => bankerStates(trend, bbl, 25, 0.95, i)));
-    bankerLevels(out, 80, 20, 10, 90);
+    bankerCandles(out, bars, trend, bbl, bars.map((_, i) => bankerStates(trend, bbl, 25, 0.95, i)), TV_RED_V1);
+    bankerLevels(out, 80, 20, 10, 90, { red: TV_RED_V1, fills: p.showFills });
     return out.build();
   },
 };
@@ -605,12 +619,13 @@ const whaleSniperV1 = {
     for (let i = 0; i < n; i++) {
       const longCondition = crossover(whale, eight, i) && trend[i] < 25;
       const shortCondition = crossunder(trend, trendPrev, i) && trend[i] > 50;
-      if (shortCondition) out.label(i, trend[i], 'S', { style: 'label_down', color: withTransp(C.red, 30) });
-      else if (longCondition) out.label(i, trend[i], 'B', { style: 'label_up', color: withTransp(C.green, 30) });
+      // TradingView's compiled V1 palette: label colours rgba(255,82,82,0.5) and rgba(76,175,80,0.5).
+      if (shortCondition) out.label(i, trend[i], 'S', { style: 'label_down', color: withTransp(TV_RED_V1, 50) });
+      else if (longCondition) out.label(i, trend[i], 'B', { style: 'label_up', color: withTransp(C.green, 50) });
     }
+    // V1 plots only these two lines; the whale-sniper series drives the B signal and yellow background.
     out.plot('Trend', trend, { color: C.yellow, width: 2 });
     out.plot('Trend [1]', trendPrev, { color: C.fuchsia, width: 2 });
-    out.plot('Whale Sniper', whale, { color: C.aqua, width: 1 });
     out.bgcolor(zone.map((v) => (v < 10 ? withTransp(C.lime, 50) : null)));
     out.bgcolor(whale.map((v) => (v <= 8 ? withTransp(C.yellow, 30) : null)));
     return out.build();
@@ -713,15 +728,16 @@ const whaleSniper = {
 // ---------------------------------------------------------------------------------------------
 const mcdx = {
   type: 'tv-mcdx-smart-money',
-  title: 'MCDX Smart Money (public MCDX formula)', shortTitle: 'SmartMCDX', overlay: false,
-  credit: 'Public MCDX formula (Mango2Juice). Not the closed-source kgiap123 script.',
+  title: 'MCDX SmartMoney', shortTitle: 'SmartMCDX', overlay: false,
+  credit: 'Public MCDX formula (Mango2Juice), checked against TradingView\'s closed-source "MCDX SmartMoney" (kgiap123): same values, Banker MA = EMA 10.',
+  // Input titles as on TradingView (it labels the hot-money parameters "RETAILER").
   inputs: [
-    float('RSIBaseBanker', 'Banker Base', 50, 0, 100, 1),
-    int('RSIPeriodBanker', 'Banker RSI Period', 50),
-    float('SensitivityBanker', 'Banker Sensitivity', 1.5, 0, 100, 0.1),
-    float('RSIBaseHotMoney', 'Hot Money Base', 30, 0, 100, 1),
-    int('RSIPeriodHotMoney', 'Hot Money RSI Period', 40),
-    float('SensitivityHotMoney', 'Hot Money Sensitivity', 0.7, 0, 100, 0.1),
+    float('RSIBaseBanker', 'BANKER BASE', 50, 0, 100, 1),
+    int('RSIPeriodBanker', 'BANKER N-BAR', 50),
+    float('SensitivityBanker', 'BANKER RELATIVE STRENGTH', 1.5, 0, 100, 0.1),
+    float('RSIBaseHotMoney', 'RETAILER BASE', 30, 0, 100, 1),
+    int('RSIPeriodHotMoney', 'RETAILER N-BAR', 40),
+    float('SensitivityHotMoney', 'RETAILER RELATIVE STRENGTH', 0.7, 0, 100, 0.1),
     bool('showBankerMa', 'Show Banker MA', true),
     int('bankerMaLen', 'Banker MA Length', 10),
   ],
@@ -730,11 +746,12 @@ const mcdx = {
     const fn = (sens, period, base) => rsi(c, period).map((r) => { if (isNa(r)) return NA; const v = sens * (r - base); return v > 20 ? 20 : v < 0 ? 0 : v; });
     const banker = fn(p.SensitivityBanker, p.RSIPeriodBanker, p.RSIBaseBanker);
     const hot = fn(p.SensitivityHotMoney, p.RSIPeriodHotMoney, p.RSIBaseHotMoney);
-    out.plot('Retailer', constant(n, 20), { kind: 'columns', color: C.green });
-    out.plot('Hot Money', hot, { kind: 'columns', color: C.yellow });
-    out.plot('Banker', banker, { kind: 'columns', color: C.red });
-    if (p.showBankerMa) out.plot('Banker MA', sma(banker, p.bankerMaLen), { color: C.white, width: 2 });
-    out.hline('Mid', 10, { color: withTransp(C.gray, 50), lineStyle: 'dotted' });
+    // Colours, widths and the three solid purple levels as TradingView's study defaults.
+    out.plot('Retailer', constant(n, 20), { kind: 'columns', color: '#119806' });
+    out.plot('Hot Money', hot, { kind: 'columns', color: '#FDFF06' });
+    out.plot('Banker', banker, { kind: 'columns', color: '#EF5350' });
+    if (p.showBankerMa) out.plot('Banker MA', ema(banker, p.bankerMaLen), { color: '#2196F3', width: 2 });
+    for (const lv of [15, 10, 5]) out.hline(`Level ${lv}`, lv, { color: '#9C27B0', lineStyle: 'solid' });
     return out.build();
   },
 };
