@@ -108,11 +108,11 @@ test('everget OBV: SMA(21) signal by default, trend-coloured fill', () => {
   assert.equal(out.fills.length, 1);
 });
 
-test('Banker Fund Flow V1 (the one on TradingView charts): only five candle layers, four dotted levels and two fills', () => {
+test('Banker Fund Flow V1 (the one on TradingView charts): only five candle layers, four dotted levels, fills off by default', () => {
   const bars = walk(300, 11);
   const spec = byType('tv-blackcat-l3-banker-fund-flow');
   assert.equal(spec.title, '[blackcat] L3 Banker Fund Flow Trend Oscillator');
-  assert.equal(spec.inputs.length, 0); // V1 hard-codes every value
+  assert.deepEqual(spec.inputs.map((x) => [x.key, x.defval]), [['showFills', false]]); // V1 hard-codes every value
   const out = spec.compute(bars, {});
   const shown = out.series.filter((s) => s.visible !== false);
   assert.deepEqual(shown.map((s) => s.title), ['Banker Entry', 'Banker Increase', 'Banker Decrease', 'Banker Exit', 'Banker Rebound']);
@@ -121,7 +121,10 @@ test('Banker Fund Flow V1 (the one on TradingView charts): only five candle laye
   assert.equal(out.tables.length, 0);
   assert.equal(out.backgrounds.length, 0);
   assert.deepEqual(out.priceLines.map((l) => [l.price, l.lineStyle]), [[80, 'dotted'], [20, 'dotted'], [10, 'dotted'], [90, 'dotted']]);
-  assert.equal(out.fills.length, 2);
+  assert.equal(out.fills.length, 0);
+  assert.equal(spec.compute(bars, { showFills: true }).fills.length, 2);
+  // TradingView renders V1's color.red with the pre-2023 palette.
+  assert.equal(out.priceLines[0].color, '#FF5252');
   // Independent V1 formula: green body spans fund-flow trend ↔ bull/bear line.
   const lo = bars.map((b) => b.low), hi = bars.map((b) => b.high), c = bars.map((b) => b.close);
   const rl = ta.lowest(lo, 27), rh = ta.highest(hi, 27);
@@ -135,6 +138,7 @@ test('Banker Fund Flow V1 (the one on TradingView charts): only five candle laye
     if (trend[i] > bbl[i]) { assert.ok(close(g.open, trend[i]) && close(g.close, bbl[i])); assert.equal(green.barColors[i].color, ta.PINE_COLOR.green); }
     else assert.equal(green.barColors[i], null);
     assert.equal(red.barColors[i] != null, trend[i] < bbl[i]);
+    if (red.barColors[i]) assert.equal(red.barColors[i].color, '#FF5252');
     const yellow = trend[i] > bbl[i] && trend[i - 1] <= bbl[i - 1] && bbl[i] < 25;
     assert.equal(entry.barColors[i] != null, yellow);
   }
@@ -162,17 +166,21 @@ test('Banker Fund Flow V2: fund-flow trend, five candle layers, overlay TP/SL an
   assert.ok(!filtered.labels.some((l) => /^IN/.test(l.text)));
 });
 
-test('Whale Sniper V1: three lines, two zone backgrounds, raw B/S labels, nothing else', () => {
+test('Whale Sniper V1: two lines, two zone backgrounds, raw B/S labels, nothing else', () => {
   const bars = walk(400, 5);
   const spec = byType('tv-blackcat-l3-whale-sniper');
   assert.equal(spec.title, '[blackcat] L3 Whale Sniper');
   const out = spec.compute(bars, {});
-  assert.deepEqual(out.series.map((s) => s.title), ['Trend', 'Trend [1]', 'Whale Sniper']);
+  assert.deepEqual(out.series.map((s) => s.title), ['Trend', 'Trend [1]']);
   assert.equal(out.tables.length, 0);
   assert.equal(out.priceLines.length, 0);
   assert.ok(out.labels.every((l) => l.text === 'B' || l.text === 'S'));
+  // Colours as TradingView's compiled V1 palette: rgba(255,82,82,0.5) and rgba(76,175,80,0.5).
+  assert.ok(out.labels.every((l) => l.color === (l.text === 'S' ? 'rgba(255,82,82,0.5)' : 'rgba(76,175,80,0.5)')));
   // Every raw signal is labelled — V1 has no position state or cooldown.
-  const trend = values(out.series[0]), whale = values(out.series[2]);
+  const c = bars.map((b) => b.close), ll = ta.xll(bars.map((b) => b.low), 5), hh = ta.xhh(bars.map((b) => b.high), 5);
+  const k = c.map((v, i) => (v - ll[i]) / (hh[i] - ll[i]) * 100), a = ta.xsa(k, 5, 1), a2 = ta.xsa(a, 3, 1);
+  const trend = values(out.series[0]), whale = a.map((v, i) => (Number.isFinite(v) && Number.isFinite(a2[i]) ? 4 * v - 3 * a2[i] : null));
   let expected = 0;
   for (let i = 2; i < bars.length; i++) {
     // ta.crossunder(trend, trend[1]) and trend > 50
@@ -201,6 +209,26 @@ test('MCDX bars are clamped to 0–20 and the retailer bar is always 20', () => 
   const banker = values(out.series.find((s) => s.title === 'Banker')).filter((v) => v != null);
   assert.ok(banker.length && banker.every((v) => v >= 0 && v <= 20));
   assert.ok(values(out.series[0]).every((v) => v === 20));
+});
+
+test('MCDX matches TradingView "MCDX SmartMoney": Banker MA is EMA 10, purple levels 15/10/5, study colours', () => {
+  const out = byType('tv-mcdx-smart-money').compute(walk(150), {});
+  const banker = values(out.series.find((s) => s.title === 'Banker')).map((v) => (v == null ? ta.NA : v));
+  const ma = values(out.series.find((s) => s.title === 'Banker MA')), want = ta.ema(banker, 10);
+  for (let i = 60; i < 150; i++) assert.ok(close(ma[i], want[i], 1e-9));
+  assert.deepEqual(out.priceLines.map((l) => [l.price, l.color, l.lineStyle]), [[15, '#9C27B0', 'solid'], [10, '#9C27B0', 'solid'], [5, '#9C27B0', 'solid']]);
+  assert.deepEqual(out.series.map((s) => s.style.color), ['#119806', '#FDFF06', '#EF5350', '#2196F3']);
+});
+
+test('pre-2023 community scripts keep the literal colours TradingView renders for them', () => {
+  const bars = walk(300, 9);
+  assert.deepEqual(byType('tv-ema-20-50-100-200').compute(bars, {}).series.map((s) => s.style.color), ['#FF0000', '#FF7F00', '#00FFFF', '#0000FF']);
+  const sq = byType('tv-sqzmom-lb').compute(bars, {});
+  const used = new Set(sq.series[0].points.map((p) => p.color).filter(Boolean));
+  assert.ok([...used].every((c) => ['#00FF00', '#008000', '#FF0000', '#800000'].includes(c)));
+  assert.ok(sq.series[1].points.every((p) => !p.color || ['#0000FF', '#000000', '#808080'].includes(p.color)));
+  const obv = byType('tv-obv-everget').compute(bars, {});
+  assert.ok(obv.fills[0].colors.filter(Boolean).every((c) => c === 'rgba(14,187,35,0.3)' || c === 'rgba(255,0,0,0.3)'));
 });
 
 test('higher-timeframe filter only sees a closed higher-timeframe bar (no lookahead)', () => {
