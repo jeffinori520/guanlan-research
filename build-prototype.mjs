@@ -17,7 +17,8 @@ import {registerContentTools,installContentTools,CONTENT_TOOL_CATALOG} from './p
 import {registerAnalysisTools,installAnalysisData,ANALYSIS_TOOL_CATALOG} from './prototype/vela-analysis-tools.js';
 import {registerRangeAI,RANGE_AI_CATALOG} from './prototype/vela-range-ai.js';
 import {registerAlertTool,ALERT_TOOL_CATALOG} from './prototype/vela-alert-tool.js';
-globalThis.Vela={...core,...plugin,...workspace}; registerExtraDrawingTools();registerContentTools();registerAnalysisTools();registerAlertTool();registerRangeAI();
+import {registerCommunityIndicators} from './prototype/vela-community-indicators.js';
+globalThis.Vela={...core,...plugin,...workspace}; registerExtraDrawingTools();registerContentTools();registerAnalysisTools();registerAlertTool();registerRangeAI();registerCommunityIndicators();
 globalThis.VelaExtras={catalog:[...EXTRA_TOOL_CATALOG,...CONTENT_TOOL_CATALOG,...ANALYSIS_TOOL_CATALOG,...ALERT_TOOL_CATALOG,...RANGE_AI_CATALOG],remaining:[]};
 globalThis.VelaContent={installContentTools};globalThis.VelaAnalysis={installAnalysisData};`,resolveDir:root,loader:'js'},plugins:[{name:'vela-interaction-fixes',setup(b){b.onLoad({filter:/chunk-TE7NAILP\.js$/},async a=>({contents:patchVelaSource(await readFile(a.path,'utf8')),loader:'js'}));}}],bundle:true,minify:true,format:'iife',target:'es2022',outfile:path.join(source,'vendor/vela.global.min.js'),legalComments:'inline'});
 const locale = await readFile(path.join(vela,'dist/locales/zh-Hans.js'),'utf8');
