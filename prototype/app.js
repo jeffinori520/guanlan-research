@@ -1056,8 +1056,11 @@ function renderCharts(only){
     const c=configs()[index],key=drawingKey(index),workspaceName=state.workspace;
     const scope=drawingScope(c.assetId,c.timeframe,c.source||'auto');
     if(personalSync)state.drawings[key]=personalSync.drawings(scope);
-    const indicatorKey=`${c.assetId}:${c.source||'auto'}`;
+    // Indicators belong to the chart, as on TradingView: switching symbol keeps them. A chart
+    // without its own set yet starts from the set this asset had when indicators were per asset.
+    const assetIndicatorKey=`${c.assetId}:${c.source||'auto'}`,indicatorKey=`chart:${workspaceName}:${index}`;
     state.indicatorStates ||= {};
+    if(!state.indicatorStates[indicatorKey]&&state.indicatorStates[assetIndicatorKey])state.indicatorStates[indicatorKey]=structuredClone(state.indicatorStates[assetIndicatorKey]);
     if(!state.indicatorStates[indicatorKey]){
       const legacy=Object.entries(state.nativeStates).filter(([k])=>k.split(':')[2]===c.assetId&&k.split(':').slice(4).join(':')===(c.source||'auto')).map(([,v])=>v.workspace?.charts?.[0]?.indicators).filter(Boolean);
       if(legacy.length){const merged={manifest:[],natives:[]};for(const ledger of legacy)for(const kind of ['manifest','natives'])for(const entry of ledger[kind]||[])if(!merged[kind].some(e=>stableJSON(e)===stableJSON(entry)))merged[kind].push(entry);state.indicatorStates[indicatorKey]=merged;}
@@ -1129,10 +1132,10 @@ function removeChart(index){
   if(state.workspace!=='global'||focusIndex!==null||state.layout<(state.customWorkspace?1:2)||!state.global[index])return;
   chartInstances.forEach(c=>c.flushState?.());
   const last=state.global.length-1,from=i=>i<index?i:i<last?i+1:index;
-  const oldKeys=state.global.map((_,i)=>drawingKey(i)),natives={...state.nativeStates},docs={...state.drawings};
+  const oldKeys=state.global.map((_,i)=>drawingKey(i)),natives={...state.nativeStates},docs={...state.drawings},inds={...(state.indicatorStates||{})};
   const name=assetById(state.global[index].assetId).name;
   state.global.push(...state.global.splice(index,1));
-  state.global.forEach((_,i)=>{const key=drawingKey(i),old=oldKeys[from(i)];if(natives[old])state.nativeStates[key]=natives[old];if(docs[old])state.drawings[key]=docs[old];});
+  state.global.forEach((_,i)=>{const key=drawingKey(i),old=oldKeys[from(i)];if(natives[old])state.nativeStates[key]=natives[old];if(docs[old])state.drawings[key]=docs[old];const ind=inds[`chart:global:${from(i)}`];if(ind&&state.indicatorStates)state.indicatorStates[`chart:global:${i}`]=ind;});
   state.layout-=1;state.active=Math.max(0,Math.min(index,state.layout-1));
   dirty();renderCharts();toast(`已移除 ${name} 图表 · 可在布局菜单中“添加图表”`);
 }

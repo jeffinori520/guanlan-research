@@ -4,6 +4,7 @@
 import { registerNativeIndicator } from '@luxalgo/vela';
 import { COMMUNITY_INDICATORS, readInputs } from './community-indicators.js';
 import { DOW_STRUCTURE, CVD } from './structure-cvd-indicators.js';
+import { installTradingViewReset } from './tv-chart-reset.js';
 
 export const PORTED_INDICATORS = [...COMMUNITY_INDICATORS, DOW_STRUCTURE, CVD];
 const PAGE = 1000, MAX_PAGES = 50;
@@ -112,4 +113,6 @@ export function registerCommunityIndicators() {
       create: () => new PortedIndicator(spec),
     });
   }
+  // Personal TradingView behaviour rides on this (already personal) registration hook.
+  installTradingViewReset();
 }
