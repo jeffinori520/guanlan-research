@@ -340,12 +340,70 @@ const sqzmom = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// [blackcat] L3 Banker Fund Flow Trend Oscillator V2 — blackcat1402 (MPL-2.0)
+// [blackcat] L3 Banker Fund Flow Trend Oscillator — blackcat1402 (MPL-2.0)
+// V1 is the version on most TradingView charts; V2 (a later update of the same script) adds the
+// governed signals, labels, TP/SL, background and dashboard on top of the same V1 algorithm.
 // ---------------------------------------------------------------------------------------------
-const GRP_OSC = 'Oscillator Settings', GRP_SIG = 'Signal Governance', GRP_FLT = 'Signal Filters', GRP_RSK = 'Risk Management', GRP_VIS = 'Visual';
-const bankerFundFlow = {
+/** calculate_banker_fund_flow: fund-flow trend and bull/bear line (V1 algorithm). */
+function bankerCore(bars, p) {
+  const h = highs(bars), lo = lows(bars), c = closes(bars);
+  const typical = bars.map((b) => (2 * b.close + b.high + b.low + b.open) / 5);
+  const lowestLow = lowest(lo, p.bandLen), highestHigh = highest(h, p.bandLen);
+  const rawLow = lowest(lo, p.rawLen), rawHigh = highest(h, p.rawLen);
+  const rawStoch = c.map((v, i) => { const r = rawHigh[i] - rawLow[i]; return r === 0 ? NA : (v - rawLow[i]) / r * 100; });
+  const fast = xsa(rawStoch, p.smoothFastLen, p.smoothWeight);
+  const slow = xsa(fast, p.smoothSlowLen, p.smoothWeight);
+  const trend = fast.map((f, i) => (3 * f - 2 * slow[i] - 50) * 1.032 + 50);
+  const bbl = ema(typical.map((t, i) => { const r = highestHigh[i] - lowestLow[i]; return r === 0 ? NA : (t - lowestLow[i]) / r * 100; }), p.bullBearEmaLen);
+  return { trend, bbl };
+}
+/** Candle-state booleans (V1 semantics): yellow entry, green, white, red, blue. */
+function bankerStates(fft, bbl, entryZone, declineRatio, i) {
+  // find_recent_value(fund_flow_trend * ratio, 1)
+  let pullbackRef = NA;
+  for (let k = 0; k <= 1; k++) { const v = at(fft, i, k) * declineRatio; if (isNa(pullbackRef) || !isNa(v)) pullbackRef = v; }
+  return {
+    isYellow: crossover(fft, bbl, i) && bbl[i] < entryZone,
+    isGreen: fft[i] > bbl[i], isWhite: fft[i] < pullbackRef, isRed: fft[i] < bbl[i],
+    isBlue: fft[i] < bbl[i] && fft[i] > pullbackRef,
+  };
+}
+/** The five plotcandle layers, in script order (later ones paint on top). */
+function bankerCandles(out, bars, fft, bbl, st) {
+  const body = fft.map((f, i) => ({ open: f, high: bbl[i], low: f, close: bbl[i] }));
+  out.plotcandle('Banker Entry', bars.map(() => ({ open: 0, high: 50, low: 0, close: 50 })), st.map((s) => (s.isYellow ? C.yellow : null)));
+  out.plotcandle('Banker Increase', body, st.map((s) => (s.isGreen ? C.green : null)));
+  out.plotcandle('Banker Decrease', body, st.map((s) => (s.isWhite ? C.white : null)));
+  out.plotcandle('Banker Exit', body, st.map((s) => (s.isRed ? C.red : null)));
+  out.plotcandle('Banker Rebound', body, st.map((s) => (s.isBlue ? C.blue : null)));
+}
+function bankerLevels(out, ob, os, weak, strong) {
+  out.hline('Overbought', ob, { color: C.red, lineStyle: 'dotted' });
+  out.hline('Oversold', os, { color: C.yellow, lineStyle: 'dotted' });
+  out.hline('Weak', weak, { color: C.lime, lineStyle: 'dotted' });
+  out.hline('Strong', strong, { color: C.fuchsia, lineStyle: 'dotted' });
+  out.fill(out.anchor('Oversold band', os), out.anchor('Weak band', weak), { color: withTransp(C.yellow, 70) });
+  out.fill(out.anchor('Overbought band', ob), out.anchor('Strong band', strong), { color: withTransp(C.fuchsia, 70) });
+}
+const BANKER_V1 = { rawLen: 27, smoothFastLen: 5, smoothSlowLen: 3, smoothWeight: 1, bandLen: 34, bullBearEmaLen: 13 };
+const bankerFundFlowV1 = {
   type: 'tv-blackcat-l3-banker-fund-flow',
   title: '[blackcat] L3 Banker Fund Flow Trend Oscillator', overlay: false,
+  credit: '© blackcat1402, MPL-2.0 — https://www.tradingview.com/script/791WkWcm-blackcat-L3-Banker-Fund-Flow-Trend-Oscillator/ (V1)',
+  // V1 hard-codes every value, so it has no settings.
+  inputs: [],
+  compute(bars) {
+    const out = new PineOutput(this.type, bars);
+    const { trend, bbl } = bankerCore(bars, BANKER_V1);
+    bankerCandles(out, bars, trend, bbl, bars.map((_, i) => bankerStates(trend, bbl, 25, 0.95, i)));
+    bankerLevels(out, 80, 20, 10, 90);
+    return out.build();
+  },
+};
+const GRP_OSC = 'Oscillator Settings', GRP_SIG = 'Signal Governance', GRP_FLT = 'Signal Filters', GRP_RSK = 'Risk Management', GRP_VIS = 'Visual';
+const bankerFundFlow = {
+  type: 'tv-blackcat-l3-banker-fund-flow-v2',
+  title: '[blackcat] L3 Banker Fund Flow Trend Oscillator V2', overlay: false,
   credit: '© blackcat1402, MPL-2.0 — https://www.tradingview.com/script/791WkWcm-blackcat-L3-Banker-Fund-Flow-Trend-Oscillator/',
   /** Extra bars this script requests: the filter timeframe, only while the filter is on. */
   requests(p) { return p.useHtfFilter ? [{ key: 'htfBars', timeframe: p.htfTf, depth: 'chart' }] : []; },
@@ -395,16 +453,8 @@ const bankerFundFlow = {
   ],
   compute(bars, raw, extra = {}) {
     const p = readInputs(this, raw), out = new PineOutput(this.type, bars), n = bars.length;
-    const o = opens(bars), h = highs(bars), lo = lows(bars), c = closes(bars), vol = volumes(bars);
-    // calculate_banker_fund_flow
-    const typical = bars.map((b) => (2 * b.close + b.high + b.low + b.open) / 5);
-    const lowestLow = lowest(lo, p.bandLen), highestHigh = highest(h, p.bandLen);
-    const rawLow = lowest(lo, p.rawLen), rawHigh = highest(h, p.rawLen);
-    const rawStoch = c.map((v, i) => { const r = rawHigh[i] - rawLow[i]; return r === 0 ? NA : (v - rawLow[i]) / r * 100; });
-    const fast = xsa(rawStoch, p.smoothFastLen, p.smoothWeight);
-    const slow = xsa(fast, p.smoothSlowLen, p.smoothWeight);
-    const trend0 = fast.map((f, i) => (3 * f - 2 * slow[i] - 50) * 1.032 + 50);
-    const bbl = ema(typical.map((t, i) => { const r = highestHigh[i] - lowestLow[i]; return r === 0 ? NA : (t - lowestLow[i]) / r * 100; }), p.bullBearEmaLen);
+    const h = highs(bars), lo = lows(bars), c = closes(bars), vol = volumes(bars);
+    const { trend: trend0, bbl } = bankerCore(bars, p);
     const fft = ema(trend0, p.noiseSmoothLen);
     const atrVal = atr(bars, p.atrLen), volSma = sma(vol, p.volLen);
     const crossLevel = bbl.map((v) => v + p.hysteresis);
@@ -414,10 +464,9 @@ const bankerFundFlow = {
     let posState = 0, lastSignalBar = -1, entryCount = 0, exitCount = 0, reLongCount = 0, reShortCount = 0;
     let entryPrice = NA, tpPrice = NA, slPrice = NA;
     const entryLine = new Array(n).fill(NA), tpLine = new Array(n).fill(NA), slLine = new Array(n).fill(NA);
-    const isYellowA = [], isGreenA = [], isWhiteA = [], isRedA = [], isBlueA = [], posA = [];
+    const states = [], isYellowA = [], isGreenA = [], isWhiteA = [], isRedA = [], isBlueA = [], posA = [];
     let last = {};
     for (let i = 0; i < n; i++) {
-      const bankerEntry = crossover(fft, bbl, i) && bbl[i] < p.entryZone;
       const volOK = !p.useVolFilter || vol[i] > volSma[i] * p.volMult;
       const strengthLongOK = !p.useStrengthFilter || fft[i] > at(fft, i, 1);
       const strengthShortOK = !p.useStrengthFilter || fft[i] < at(fft, i, 1);
@@ -466,11 +515,8 @@ const bankerFundFlow = {
       const tpHit = p.useAtrStops && !isNa(tpPrice) && ((posState === 1 && h[i] >= tpPrice) || (posState === -1 && lo[i] <= tpPrice));
       const slHit = p.useAtrStops && !isNa(slPrice) && ((posState === 1 && lo[i] <= slPrice) || (posState === -1 && h[i] >= slPrice));
       if (tpHit || slHit) { posState = 0; lastSignalBar = i; exitCount++; entryPrice = tpPrice = slPrice = NA; }
-      // find_recent_value(fund_flow_trend * declineRatio, 1)
-      let pullbackRef = NA;
-      for (let k = 0; k <= 1; k++) { const v = at(fft, i, k) * p.declineRatio; if (isNa(pullbackRef) || !isNa(v)) pullbackRef = v; }
-      const isYellow = bankerEntry, isGreen = fft[i] > bbl[i], isWhite = fft[i] < pullbackRef, isRed = fft[i] < bbl[i];
-      const isBlue = fft[i] < bbl[i] && fft[i] > pullbackRef;
+      const st = states[i] = bankerStates(fft, bbl, p.entryZone, p.declineRatio, i);
+      const { isYellow, isGreen, isWhite, isRed, isBlue } = st, bankerEntry = isYellow;
       isYellowA[i] = isYellow; isGreenA[i] = isGreen; isWhiteA[i] = isWhite; isRedA[i] = isRed; isBlueA[i] = isBlue; posA[i] = posState;
       entryLine[i] = entryPrice; tpLine[i] = tpPrice; slLine[i] = slPrice;
       const tip = (txt) => `${txt} @ ${priceText(c[i], bars)}${p.useAtrStops ? `\nTP ${priceText(tpPrice, bars)} | SL ${priceText(slPrice, bars)}` : ''}`;
@@ -489,25 +535,14 @@ const bankerFundFlow = {
       }
       if (i === n - 1) last = { fft: fft[i], bbl: bbl[i], isGreen, isWhite, isBlue, isRed, isYellow, volOK, strengthLongOK, strengthShortOK, noiseOK, htfBullOK, gateLong, gateShort, cooldownOK };
     }
-    // plotcandle layers in script order (later ones paint on top)
-    const body = fft.map((f, i) => ({ open: f, high: bbl[i], low: f, close: bbl[i] }));
-    out.plotcandle('Banker Entry', bars.map(() => ({ open: 0, high: 50, low: 0, close: 50 })), isYellowA.map((v) => (v ? C.yellow : null)));
-    out.plotcandle('Banker Increase', body, isGreenA.map((v) => (v ? C.green : null)));
-    out.plotcandle('Banker Decrease', body, isWhiteA.map((v) => (v ? C.white : null)));
-    out.plotcandle('Banker Exit', body, isRedA.map((v) => (v ? C.red : null)));
-    out.plotcandle('Banker Rebound', body, isBlueA.map((v) => (v ? C.blue : null)));
+    bankerCandles(out, bars, fft, bbl, states);
     if (p.showTrendLine) out.plot('Fund Flow Trend Line', fft, { width: 2, colors: fft.map((_, i) => (isYellowA[i] ? C.yellow : isGreenA[i] ? C.green : isWhiteA[i] ? C.white : isRedA[i] ? C.red : C.blue)) });
     if (p.showTpSl && p.useAtrStops) {
       out.plot('Entry Price', entryLine, { color: C.gray, overlay: true });
       out.plot('Take Profit', tpLine, { color: C.teal, overlay: true });
       out.plot('Stop Loss', slLine, { color: C.maroon, overlay: true });
     }
-    out.hline('Overbought', p.obLevel, { color: C.red, lineStyle: 'dotted' });
-    out.hline('Oversold', p.osLevel, { color: C.yellow, lineStyle: 'dotted' });
-    out.hline('Weak', p.weakLevel, { color: C.lime, lineStyle: 'dotted' });
-    out.hline('Strong', p.strongLevel, { color: C.fuchsia, lineStyle: 'dotted' });
-    out.fill(out.anchor('Oversold band', p.osLevel), out.anchor('Weak band', p.weakLevel), { color: withTransp(C.yellow, 70) });
-    out.fill(out.anchor('Overbought band', p.obLevel), out.anchor('Strong band', p.strongLevel), { color: withTransp(C.fuchsia, 70) });
+    bankerLevels(out, p.obLevel, p.osLevel, p.weakLevel, p.strongLevel);
     if (p.showBg) out.bgcolor(fft.map((_, i) => (isGreenA[i] ? withTransp(C.green, 92) : isRedA[i] ? withTransp(C.red, 92) : null)));
     out.plot('Governed Position State', posA, { display: { pane: false, priceScale: false, legend: false, dataWindow: true } });
     if (p.showDash && n) {
@@ -536,11 +571,54 @@ const bankerFundFlow = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// [blackcat] L3 Whale Sniper V2 — blackcat1402 (MPL-2.0), using blackcat1402/pandas_ta (MPL-2.0)
+// [blackcat] L3 Whale Sniper — blackcat1402 (MPL-2.0), using blackcat1402/pandas_ta (MPL-2.0)
+// V1: trend lines, the two zone backgrounds and raw B/S labels. V2 adds the position state
+// machine, cooldown, exits, TP/SL, position background and dashboard.
 // ---------------------------------------------------------------------------------------------
-const whaleSniper = {
+/** Original whale-sniper, trend and long-setup-zone series. */
+function whaleCore(bars, p) {
+  const c = closes(bars), h = highs(bars), lo = lows(bars);
+  const k = (len) => {
+    const ll = xll(lo, len), hh = xhh(h, len);
+    return c.map((v, i) => div(v - ll[i], hh[i] - ll[i]) * 100);
+  };
+  const ks = k(p.sniperFactor), kt = k(p.trendLen);
+  // calculate_whale_sniper_indicator: 4*xsa(k,5,1) - 3*xsa(xsa(k,5,1),3,1)
+  const sniper1 = xsa(ks, 5, 1), sniper2 = xsa(xsa(ks, 5, 1), 3, 1);
+  const whale = sniper1.map((v, i) => 4 * v - 3 * sniper2[i]);
+  const t1 = xsa(kt, 5, 1), t2 = xsa(xsa(kt, 5, 1), 3, 1);
+  const trend = t1.map((v, i) => 3 * v - 2 * t2[i]);
+  const zl = xll(lo, p.zoneLowLen), zh = xhh(h, p.zoneHighLen);
+  const zone = ema(c.map((v, i) => div(v - zl[i], zh[i] - zl[i]) * 4), p.zoneEmaLen).map((v) => v * 25);
+  return { whale, trend, trendPrev: trend.map((_, i) => at(trend, i, 1)), zone };
+}
+const whaleSniperV1 = {
   type: 'tv-blackcat-l3-whale-sniper',
   title: '[blackcat] L3 Whale Sniper', overlay: false,
+  credit: '© blackcat1402, MPL-2.0 — https://www.tradingview.com/script/DLSz2MvE-blackcat-L3-Whale-Sniper/ (V1)',
+  inputs: [int('sniperFactor', 'Sinper Factor', 5)],
+  compute(bars, raw) {
+    const p = { ...readInputs(this, raw), trendLen: 27, zoneLowLen: 27, zoneHighLen: 34, zoneEmaLen: 4 };
+    const out = new PineOutput(this.type, bars), n = bars.length;
+    const { whale, trend, trendPrev, zone } = whaleCore(bars, p);
+    const eight = constant(n, 8);
+    for (let i = 0; i < n; i++) {
+      const longCondition = crossover(whale, eight, i) && trend[i] < 25;
+      const shortCondition = crossunder(trend, trendPrev, i) && trend[i] > 50;
+      if (shortCondition) out.label(i, trend[i], 'S', { style: 'label_down', color: withTransp(C.red, 30) });
+      else if (longCondition) out.label(i, trend[i], 'B', { style: 'label_up', color: withTransp(C.green, 30) });
+    }
+    out.plot('Trend', trend, { color: C.yellow, width: 2 });
+    out.plot('Trend [1]', trendPrev, { color: C.fuchsia, width: 2 });
+    out.plot('Whale Sniper', whale, { color: C.aqua, width: 1 });
+    out.bgcolor(zone.map((v) => (v < 10 ? withTransp(C.lime, 50) : null)));
+    out.bgcolor(whale.map((v) => (v <= 8 ? withTransp(C.yellow, 30) : null)));
+    return out.build();
+  },
+};
+const whaleSniper = {
+  type: 'tv-blackcat-l3-whale-sniper-v2',
+  title: '[blackcat] L3 Whale Sniper V2', overlay: false,
   credit: '© blackcat1402, MPL-2.0 — https://www.tradingview.com/script/DLSz2MvE-blackcat-L3-Whale-Sniper/',
   inputs: [
     int('sniperFactor', 'Sniper Factor', 5, 1, 5000, { group: 'Signal' }),
@@ -567,22 +645,10 @@ const whaleSniper = {
   ],
   compute(bars, raw) {
     const p = readInputs(this, raw), out = new PineOutput(this.type, bars), n = bars.length;
-    const c = closes(bars), h = highs(bars), lo = lows(bars);
-    const k = (len) => {
-      const ll = xll(lo, len), hh = xhh(h, len);
-      return c.map((v, i) => div(v - ll[i], hh[i] - ll[i]) * 100);
-    };
-    const ks = k(p.sniperFactor), kt = k(p.trendLen);
-    // calculate_whale_sniper_indicator: 4*xsa(k,5,1) - 3*xsa(xsa(k,5,1),3,1)
-    const sniper1 = xsa(ks, 5, 1), sniper2 = xsa(xsa(ks, 5, 1), 3, 1);
-    const whale = sniper1.map((v, i) => 4 * v - 3 * sniper2[i]);
-    const t1 = xsa(kt, 5, 1), t2 = xsa(xsa(kt, 5, 1), 3, 1);
-    const trend = t1.map((v, i) => 3 * v - 2 * t2[i]);
-    const zl = xll(lo, p.zoneLowLen), zh = xhh(h, p.zoneHighLen);
-    const zone = ema(c.map((v, i) => div(v - zl[i], zh[i] - zl[i]) * 4), p.zoneEmaLen).map((v) => v * 25);
+    const c = closes(bars);
+    const { whale, trend, trendPrev, zone } = whaleCore(bars, p);
     const atrVal = atr(bars, p.atrLen);
     const sniperL = constant(n, p.sniperLevel), longExitL = constant(n, p.longExitLevel), shortExitL = constant(n, p.shortExitLevel);
-    const trendPrev = trend.map((_, i) => at(trend, i, 1));
     let posState = 0, lastSignalBar = NA, entryPrice = NA, entryDir = 0;
     const posA = [], slA = [], tpA = [], zoneBg = [], sniperBg = [], posBg = [];
     for (let i = 0; i < n; i++) {
@@ -673,4 +739,4 @@ const mcdx = {
   },
 };
 
-export const COMMUNITY_INDICATORS = [emaRibbon, gmmaFill, ema4, obvEverget, sqzmom, bankerFundFlow, whaleSniper, mcdx];
+export const COMMUNITY_INDICATORS = [emaRibbon, gmmaFill, ema4, obvEverget, sqzmom, bankerFundFlowV1, bankerFundFlow, whaleSniperV1, whaleSniper, mcdx];

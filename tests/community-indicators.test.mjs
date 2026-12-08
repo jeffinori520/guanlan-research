@@ -108,9 +108,42 @@ test('everget OBV: SMA(21) signal by default, trend-coloured fill', () => {
   assert.equal(out.fills.length, 1);
 });
 
-test('Banker Fund Flow: fund-flow trend, five candle layers, overlay TP/SL and the dashboard', () => {
+test('Banker Fund Flow V1 (the one on TradingView charts): only five candle layers, four dotted levels and two fills', () => {
   const bars = walk(300, 11);
   const spec = byType('tv-blackcat-l3-banker-fund-flow');
+  assert.equal(spec.title, '[blackcat] L3 Banker Fund Flow Trend Oscillator');
+  assert.equal(spec.inputs.length, 0); // V1 hard-codes every value
+  const out = spec.compute(bars, {});
+  const shown = out.series.filter((s) => s.visible !== false);
+  assert.deepEqual(shown.map((s) => s.title), ['Banker Entry', 'Banker Increase', 'Banker Decrease', 'Banker Exit', 'Banker Rebound']);
+  assert.ok(shown.every((s) => s.kind === 'candle' && !s.overlay));
+  assert.equal(out.labels.length, 0);
+  assert.equal(out.tables.length, 0);
+  assert.equal(out.backgrounds.length, 0);
+  assert.deepEqual(out.priceLines.map((l) => [l.price, l.lineStyle]), [[80, 'dotted'], [20, 'dotted'], [10, 'dotted'], [90, 'dotted']]);
+  assert.equal(out.fills.length, 2);
+  // Independent V1 formula: green body spans fund-flow trend ↔ bull/bear line.
+  const lo = bars.map((b) => b.low), hi = bars.map((b) => b.high), c = bars.map((b) => b.close);
+  const rl = ta.lowest(lo, 27), rh = ta.highest(hi, 27);
+  const f = ta.xsa(c.map((v, i) => (v - rl[i]) / (rh[i] - rl[i]) * 100), 5, 1), s = ta.xsa(f, 3, 1);
+  const trend = f.map((v, i) => (3 * v - 2 * s[i] - 50) * 1.032 + 50);
+  const l34 = ta.lowest(lo, 34), h34 = ta.highest(hi, 34);
+  const bbl = ta.ema(bars.map((b, i) => ((2 * b.close + b.high + b.low + b.open) / 5 - l34[i]) / (h34[i] - l34[i]) * 100), 13);
+  const [entry, green, , red] = shown;
+  for (let i = 40; i < bars.length; i++) {
+    const g = green.bars[i];
+    if (trend[i] > bbl[i]) { assert.ok(close(g.open, trend[i]) && close(g.close, bbl[i])); assert.equal(green.barColors[i].color, ta.PINE_COLOR.green); }
+    else assert.equal(green.barColors[i], null);
+    assert.equal(red.barColors[i] != null, trend[i] < bbl[i]);
+    const yellow = trend[i] > bbl[i] && trend[i - 1] <= bbl[i - 1] && bbl[i] < 25;
+    assert.equal(entry.barColors[i] != null, yellow);
+  }
+});
+
+test('Banker Fund Flow V2: fund-flow trend, five candle layers, overlay TP/SL and the dashboard', () => {
+  const bars = walk(300, 11);
+  const spec = byType('tv-blackcat-l3-banker-fund-flow-v2');
+  assert.equal(spec.title, '[blackcat] L3 Banker Fund Flow Trend Oscillator V2');
   const out = spec.compute(bars, {});
   const candles = out.series.filter((s) => s.kind === 'candle');
   assert.deepEqual(candles.map((s) => s.title), ['Banker Entry', 'Banker Increase', 'Banker Decrease', 'Banker Exit', 'Banker Rebound']);
@@ -129,9 +162,32 @@ test('Banker Fund Flow: fund-flow trend, five candle layers, overlay TP/SL and t
   assert.ok(!filtered.labels.some((l) => /^IN/.test(l.text)));
 });
 
-test('Whale Sniper: sniper = 4·xsa(k,5,1) − 3·xsa(xsa(k,5,1),3,1) with pandas_ta windows', () => {
+test('Whale Sniper V1: three lines, two zone backgrounds, raw B/S labels, nothing else', () => {
+  const bars = walk(400, 5);
+  const spec = byType('tv-blackcat-l3-whale-sniper');
+  assert.equal(spec.title, '[blackcat] L3 Whale Sniper');
+  const out = spec.compute(bars, {});
+  assert.deepEqual(out.series.map((s) => s.title), ['Trend', 'Trend [1]', 'Whale Sniper']);
+  assert.equal(out.tables.length, 0);
+  assert.equal(out.priceLines.length, 0);
+  assert.ok(out.labels.every((l) => l.text === 'B' || l.text === 'S'));
+  // Every raw signal is labelled — V1 has no position state or cooldown.
+  const trend = values(out.series[0]), whale = values(out.series[2]);
+  let expected = 0;
+  for (let i = 2; i < bars.length; i++) {
+    // ta.crossunder(trend, trend[1]) and trend > 50
+    const s = trend[i] != null && trend[i - 1] != null && trend[i - 2] != null && trend[i] < trend[i - 1] && trend[i - 1] >= trend[i - 2] && trend[i] > 50;
+    // ta.crossover(whale, 8) and trend < 25
+    const b = whale[i] != null && whale[i - 1] != null && whale[i] > 8 && whale[i - 1] <= 8 && trend[i] < 25;
+    if (s || b) expected++;
+  }
+  assert.equal(out.labels.length, expected);
+  assert.ok(expected > 0);
+});
+
+test('Whale Sniper V2: sniper = 4·xsa(k,5,1) − 3·xsa(xsa(k,5,1),3,1) with pandas_ta windows', () => {
   const bars = walk(200, 3);
-  const out = byType('tv-blackcat-l3-whale-sniper').compute(bars, {});
+  const out = byType('tv-blackcat-l3-whale-sniper-v2').compute(bars, {});
   const c = bars.map((b) => b.close), ll = ta.xll(bars.map((b) => b.low), 5), hh = ta.xhh(bars.map((b) => b.high), 5);
   const k = c.map((v, i) => (v - ll[i]) / (hh[i] - ll[i]) * 100);
   const a = ta.xsa(k, 5, 1), b = ta.xsa(ta.xsa(k, 5, 1), 3, 1);
