@@ -1111,8 +1111,11 @@ function renderCharts(onlyIndex=null){
     const c=configs()[index],key=drawingKey(index),workspaceName=state.workspace;
     const scope=drawingScope(c.assetId,c.timeframe,`${c.source||'auto'}${chartBasis(c)?'|'+chartBasis(c):''}`);
     if(personalSync)state.drawings[key]=personalSync.drawings(scope);
-    const indicatorKey=`${c.assetId}:${c.source||'auto'}`;
+    // Indicators belong to the chart, as on TradingView: switching symbol keeps them. A chart
+    // without its own set yet starts from the set this asset had when indicators were per asset.
+    const assetIndicatorKey=`${c.assetId}:${c.source||'auto'}`,indicatorKey=`chart:${workspaceName}:${index}`;
     state.indicatorStates ||= {};
+    if(!state.indicatorStates[indicatorKey]&&state.indicatorStates[assetIndicatorKey])state.indicatorStates[indicatorKey]=structuredClone(state.indicatorStates[assetIndicatorKey]);
     let storedNative=state.nativeStates[key];
     const sharedIndicators=state.indicatorStates[indicatorKey];
     if(sharedIndicators){
@@ -1183,10 +1186,10 @@ function removeChart(index){
   if(state.workspace!=='global'||focusIndex!==null||state.layout<(state.customWorkspace?1:2)||!state.global[index])return;
   barReplay?.exit({silent:true,skipRestore:true});chartInstances.forEach(c=>{c.flushState?.();c.destroy();});chartInstances=[];
   const last=state.global.length-1,from=i=>i<index?i:i<last?i+1:index;
-  const oldKeys=state.global.map((_,i)=>drawingKey(i)),natives={...state.nativeStates},docs={...state.drawings};
+  const oldKeys=state.global.map((_,i)=>drawingKey(i)),natives={...state.nativeStates},docs={...state.drawings},inds={...(state.indicatorStates||{})};
   const name=assetById(state.global[index].assetId).name;
   state.global.push(...state.global.splice(index,1));
-  state.global.forEach((_,i)=>{const key=drawingKey(i),old=oldKeys[from(i)];if(natives[old])state.nativeStates[key]=natives[old];if(docs[old])state.drawings[key]=docs[old];});
+  state.global.forEach((_,i)=>{const key=drawingKey(i),old=oldKeys[from(i)];if(natives[old])state.nativeStates[key]=natives[old];if(docs[old])state.drawings[key]=docs[old];const ind=inds[`chart:global:${from(i)}`];if(ind&&state.indicatorStates)state.indicatorStates[`chart:global:${i}`]=ind;});
   state.layout-=1;state.active=Math.max(0,Math.min(index,state.layout-1));
   dirty();renderCharts();toast(`已移除 ${name} 图表 · 可在布局菜单中“添加图表”`);
 }

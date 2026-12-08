@@ -424,9 +424,14 @@ test('app rebuild captures stable persistence keys and preserves native state / 
   siblings[1].snapshot.workspace.charts[0].indicators={natives:[{type:'sma',inputs:{length:9}}]};
   siblings[1].options.onStateChange(siblings[1].snapshot);
   render();
-  assert.equal(state.indicatorStates['btc:auto'].natives[0].inputs.length,9,'stale sibling flush cannot overwrite the latest shared indicator edit');
+  assert.equal(state.indicatorStates['chart:global:1'].natives[0].inputs.length,9,'a stale flush cannot overwrite the latest indicator edit');
   const edited=context.chartInstances[1];edited.snapshot.workspace.charts[0].indicators={natives:[]};edited.options.onStateChange(edited.snapshot);render();
-  assert.equal(state.indicatorStates['btc:auto'].natives.length,0,'stale sibling flush cannot resurrect a removed indicator');
+  assert.equal(state.indicatorStates['chart:global:1'].natives.length,0,'a stale flush cannot resurrect a removed indicator');
+  // Indicators belong to the chart (as on TradingView): changing its symbol keeps them.
+  const chart1=context.chartInstances[1];chart1.snapshot.workspace.charts[0].indicators={natives:[{type:'sma',inputs:{length:7}}]};chart1.options.onStateChange(chart1.snapshot);
+  state.global[1].assetId='eth';render(1);
+  assert.equal(context.chartInstances[1].options.asset.id,'eth');
+  assert.equal(JSON.stringify(context.chartInstances[1].options.nativeState.workspace.charts[0].indicators.natives.map(n=>[n.type,n.inputs.length])),JSON.stringify([['sma',7]]),'indicators follow the chart to the new symbol');
 
 
 });
